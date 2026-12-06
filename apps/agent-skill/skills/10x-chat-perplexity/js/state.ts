@@ -55,9 +55,12 @@
               : /upgrade/i.test(blockedText ?? '')
                 ? 'upgrade'
                 : 'other';
-  const picker = [
-    ...document.querySelectorAll('button[aria-label*="model" i], button[aria-label*="mode" i]'),
-  ].find((el) => visible(el));
+  // Thread titles in the sidebar can contain "model", so prefer the exact picker label.
+  const picker =
+    [...document.querySelectorAll('button[aria-label="Model"]')].find((el) => visible(el)) ??
+    [
+      ...document.querySelectorAll('button[aria-label*="model" i], button[aria-label*="mode" i]'),
+    ].find((el) => visible(el) && (el.getAttribute('aria-label') ?? '').length <= 40);
   const generating = [
     ...document.querySelectorAll(
       'button[aria-label*="Stop" i], button[aria-label*="Cancel" i], [data-is-streaming="true"], [aria-busy="true"], .image-generation-loading, .loading-indicator, .research-progress, model-response [class*="progress"]',

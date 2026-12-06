@@ -7,11 +7,13 @@
     }
     return true;
   };
-  const nodes = [
+  // Markup generations nest (a response holds its markdown), so keep only outermost matches.
+  const all = [
     ...document.querySelectorAll(
-      '[data-message-author-role="assistant"], div.agent-turn .markdown, .markdown, [class*="MarkdownRoot-"]',
+      '[data-chatgpt-assistant-response], [data-message-author-role="assistant"], div.agent-turn .markdown, .markdown, [class*="MarkdownRoot-"]',
     ),
   ].filter(visible);
+  const nodes = all.filter((el) => !all.some((other) => other !== el && other.contains(el)));
   const last = nodes.at(-1);
   const text = (last?.innerText ?? last?.textContent ?? '').trim();
   return {

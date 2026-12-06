@@ -21,18 +21,23 @@
       '[popover] gem-menu-item, gem-menu-item[data-mode-id], [data-test-id^="bard-mode-option-"]',
     ),
   ].filter(visible);
+  // Match the purpose label ("Deeper analysis") or the model sublabel ("4 Neon").
+  const names = (el: Element) =>
+    [
+      el.querySelector('.label')?.textContent ?? el.textContent ?? '',
+      el.querySelector('.sublabel')?.textContent ?? '',
+    ]
+      .map((text) => text.trim())
+      .filter(Boolean);
   const item =
-    items.find(
-      (el) =>
-        (el.querySelector('.label')?.textContent ?? el.textContent ?? '').trim().toLowerCase() ===
-        name.trim().toLowerCase(),
-    ) ??
-    items.find(
-      (el) => key(el.querySelector('.label')?.textContent ?? el.textContent ?? '') === key(name),
-    );
+    items.find((el) =>
+      names(el).some((text) => text.toLowerCase() === name.trim().toLowerCase()),
+    ) ?? items.find((el) => names(el).some((text) => key(text) === key(name)));
   if (
     !item ||
-    item.matches('[disabled], [aria-disabled="true"], .lv-select-option-wrapper-disabled') ||
+    item.matches(
+      '[disabled], [aria-disabled="true"], .lv-select-option-wrapper-disabled, [data-mode-id^="upsell"]',
+    ) ||
     item.closest('.lv-select-option-wrapper-disabled') ||
     /locked|upgrade/i.test(item.textContent ?? '')
   )

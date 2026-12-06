@@ -16,7 +16,7 @@
       .trim();
   const items = [
     ...document.querySelectorAll(
-      '[role="menu"] [role="menuitem"], [role="listbox"] [role="option"]',
+      '[role="menu"] [role^="menuitem"], [role="listbox"] [role="option"]',
     ),
   ].filter(visible);
   const item =
@@ -32,7 +32,7 @@
     !item ||
     item.matches('[disabled], [aria-disabled="true"], .lv-select-option-wrapper-disabled') ||
     item.closest('.lv-select-option-wrapper-disabled') ||
-    /locked|upgrade/i.test(item.textContent ?? '')
+    /locked|upgrade|requires super/i.test(item.textContent ?? '')
   )
     return { ok: false, picked: null };
   item.click();

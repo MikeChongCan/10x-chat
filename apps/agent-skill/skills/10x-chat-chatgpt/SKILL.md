@@ -39,4 +39,6 @@ Use the shared best-model skill for ranking and cache rules.
 
 Close the model/Power menu (Escape) before `send.ts`; an open menu hides the send button.
 
+Pro is not a menu item. It is level 5 of the Power slider in the "Select ChatGPT model" menu ("Pro, 5 of 5"). Focus the Power item with ArrowDown, then press ArrowRight; check its description in a snapshot. Answers are in `[data-chatgpt-assistant-response]` (2026-12).
+
 A hidden fallback textarea can precede the real composer. Use the visible editor. The no-auth overlay can remain above a logged-in editor. Inspect `#modal-no-auth-login` and `#modal-onboarding`; use the visible Close or Skip control for onboarding. Route consent or account requests to wait-user. Do not remove the overlay or type through it. For images or Deep research, select the tool in the composer menu before insertion. Confirm a research plan if shown.

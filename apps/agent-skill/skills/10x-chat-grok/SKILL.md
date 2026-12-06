@@ -34,4 +34,4 @@ Use the shared best-model skill for ranking and cache rules.
 
 ## Known quirks
 
-The landing page uses a textarea. Chats can use Tiptap. Both user and assistant turns use `.message-bubble`. After send, wait for an assistant bubble after the user bubble. A user echo is not an answer. For image requests, choose the image mode in the UI first.
+The landing page uses a textarea. Chats can use Tiptap. Since 2026-12, answers are `[data-testid="assistant-message"]` and the send button is `aria-label="Send"`; older pages use `.message-bubble` for both turns. After send, wait for an assistant message after the user message. The model picker is `aria-label="Model: Expert"`; Heavy needs SuperGrok Heavy. A user echo is not an answer. For image requests, choose the image mode in the UI first.

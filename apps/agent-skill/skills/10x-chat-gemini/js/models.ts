@@ -15,6 +15,7 @@
     .filter(visible)
     .map(
       (el) =>
-        `${el.querySelector('.label')?.textContent?.trim() ?? (el.textContent ?? '').trim()}${el.matches('[disabled], [aria-disabled="true"], .lv-select-option-wrapper-disabled') || el.closest('.lv-select-option-wrapper-disabled') ? ' [locked]' : ''}`,
+        // 2026-12: the label is a purpose ("Deeper analysis"); the sublabel names the model ("4 Neon").
+        `${el.querySelector('.label')?.textContent?.trim() ?? (el.textContent ?? '').trim()}${/^\d/.test(el.querySelector('.sublabel')?.textContent?.trim() ?? '') ? ` (${el.querySelector('.sublabel')?.textContent?.trim()})` : ''}${el.matches('[disabled], [aria-disabled="true"], .lv-select-option-wrapper-disabled, [data-mode-id^="upsell"]') || el.closest('.lv-select-option-wrapper-disabled') ? ' [locked]' : ''}`,
     );
 };

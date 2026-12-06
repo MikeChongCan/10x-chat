@@ -7,11 +7,16 @@
     }
     return true;
   };
-  const button = [
-    ...document.querySelectorAll(
-      'button[aria-label="Model select"], button[aria-label*="model" i]',
-    ),
-  ].find((el) => visible(el));
+  // Chat titles can contain "model", so prefer the exact picker labels.
+  const button =
+    [
+      ...document.querySelectorAll(
+        'button[aria-label^="Model:"], button[aria-label="Model select"]',
+      ),
+    ].find((el) => visible(el)) ??
+    [...document.querySelectorAll('button[aria-label*="model" i]')].find(
+      (el) => visible(el) && !/^Actions for /i.test(el.getAttribute('aria-label') ?? ''),
+    );
   if (!button) return { ok: false };
   (button as HTMLButtonElement).click();
   return { ok: true };

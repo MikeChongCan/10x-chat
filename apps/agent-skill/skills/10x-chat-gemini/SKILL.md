@@ -28,11 +28,11 @@ Set `PROVIDER` to this folder and `ROUTER` to its sibling `10x-chat` folder.
 
 ## Model ranking
 
-Observed menu: 3.5 Flash-Lite, 3.8 Flash, 3.1 Pro, 4 Argon. Prefer Argon or Deep Think, then Pro, Thinking, Flash, Flash-Lite. Use the current menu as truth. Fast is a legacy alias for Flash-Lite. Thinking was a legacy alias for Flash; ask if this is unclear.
+Observed menu (2026-12): Auto, Everyday help (4 Hydrogen), Deeper analysis (4 Neon), Code & complex work (4 Carbon, Ultra upsell), plus a Thinking level submenu (Low, Medium, High). `models.ts` prints `label (model)`; `pick-model.ts` accepts the label or the model name. Older menus: 3.5 Flash-Lite, 3.8 Flash, 3.1 Pro, 4 Argon. Prefer Argon or Deep Think, then Pro, Thinking, Flash, Flash-Lite. Use the current menu as truth. Fast is a legacy alias for Flash-Lite. Thinking was a legacy alias for Flash; ask if this is unclear.
 
 Open `js/open-models.ts`, then list `js/models.ts` and select with `js/pick-model.ts`.
 Use the shared best-model skill for ranking and cache rules.
 
 ## Known quirks
 
-The mode menu is in `[popover]`, not just `.cdk-overlay-container`. The picker label can be "Open mode picker, currently Argon". Match names without version numbers. Answers are in `message-content`. In a background tab the answer can stay in the generating state until the tab is selected; seen 2026-11-06 with Pro (ChatGPT finished in the background). Stop buttons and image/research progress mean generation is active. For images, wait for loading to finish. For research, use the tools menu, choose Deep Research, submit, then confirm Start research if shown.
+Set thinking with snapshot clicks: open the mode picker, click "Thinking level", then "High". The picker label then reads "currently Neon High". The mode menu is in `[popover]`, not just `.cdk-overlay-container`. The picker label can be "Open mode picker, currently Argon". Match names without version numbers. Answers are in `message-content`. In a background tab the answer can stay in the generating state until the tab is selected; seen 2026-11-06 with Pro (ChatGPT finished in the background). Stop buttons and image/research progress mean generation is active. For images, wait for loading to finish. For research, use the tools menu, choose Deep Research, submit, then confirm Start research if shown.
