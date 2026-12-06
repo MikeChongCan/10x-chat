@@ -9,12 +9,12 @@
   };
   return [
     ...document.querySelectorAll(
-      '[role="menu"] [role="menuitem"], [role="listbox"] [role="option"]',
+      '[role="menu"] [role^="menuitem"], [role="listbox"] [role="option"]',
     ),
   ]
     .filter(visible)
     .map(
       (el) =>
-        `${el.querySelector('.label')?.textContent?.trim() ?? (el.textContent ?? '').trim()}${el.matches('[disabled], [aria-disabled="true"], .lv-select-option-wrapper-disabled') || el.closest('.lv-select-option-wrapper-disabled') ? ' [locked]' : ''}`,
+        `${el.querySelector('.label')?.textContent?.trim() ?? (el.textContent ?? '').trim()}${el.matches('[disabled], [aria-disabled="true"], .lv-select-option-wrapper-disabled') || el.closest('.lv-select-option-wrapper-disabled') || /requires super/i.test(el.textContent ?? '') ? ' [locked]' : ''}`,
     );
 };

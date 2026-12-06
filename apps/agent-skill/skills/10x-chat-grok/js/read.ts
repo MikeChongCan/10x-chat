@@ -7,7 +7,16 @@
     }
     return true;
   };
-  const nodes = [...document.querySelectorAll('.message-bubble')].filter(visible);
+  // 2026-12 Grok: assistant turns are [data-testid="assistant-message"].
+  // Decide the markup from the page, not from the answer count, so the baseline and later
+  // reads count the same thing.
+  const nodes = [
+    ...document.querySelectorAll(
+      document.querySelector('[data-message-bubble], [data-testid="user-message"]')
+        ? '[data-testid="assistant-message"]'
+        : '.message-bubble',
+    ),
+  ].filter(visible);
   const bubble = nodes.at(-1);
   const last = (bubble?.querySelector('.response-content-markdown') ?? bubble) as
     | HTMLElement

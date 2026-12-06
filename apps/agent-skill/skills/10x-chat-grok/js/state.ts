@@ -55,11 +55,16 @@
               : /upgrade/i.test(blockedText ?? '')
                 ? 'upgrade'
                 : 'other';
-  const picker = [
-    ...document.querySelectorAll(
-      'button[aria-label="Model select"], button[aria-label*="model" i]',
-    ),
-  ].find((el) => visible(el));
+  // Chat titles can contain "model", so prefer the exact picker labels.
+  const picker =
+    [
+      ...document.querySelectorAll(
+        'button[aria-label^="Model:"], button[aria-label="Model select"]',
+      ),
+    ].find((el) => visible(el)) ??
+    [...document.querySelectorAll('button[aria-label*="model" i]')].find(
+      (el) => visible(el) && !/^Actions for /i.test(el.getAttribute('aria-label') ?? ''),
+    );
   const generating = [
     ...document.querySelectorAll(
       'button[aria-label*="Stop" i], button[aria-label*="Cancel" i], [data-is-streaming="true"], [aria-busy="true"], .image-generation-loading, .loading-indicator, .research-progress, model-response [class*="progress"]',

@@ -34,4 +34,6 @@ Use the shared best-model skill for ranking and cache rules.
 
 ## Known quirks
 
+`insert.ts` can return `len: 1` with the full text inserted: the Lexical editor renders after the call returns. Check the composer text in a snapshot before you retry. On the free plan the model button reads only "Model" and the top models are locked.
+
 The sign-in popup can cover Submit. Check login and dialog state first. A visible composer can exist while signed out. For research, select Research from the composer mode menu before insertion. Read the last `.prose` block and include its source links.

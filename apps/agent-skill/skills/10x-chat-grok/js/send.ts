@@ -14,7 +14,9 @@
     ...document.querySelectorAll('textarea, .tiptap.ProseMirror[contenteditable="true"]'),
   ].filter(visible);
   const ed = candidates[0];
-  const button = [...document.querySelectorAll('button[aria-label="Submit"]')].find(
+  const button = [
+    ...document.querySelectorAll('button[aria-label="Submit"], button[aria-label="Send"]'),
+  ].find(
     (el) =>
       visible(el) &&
       !(el as HTMLButtonElement).disabled &&

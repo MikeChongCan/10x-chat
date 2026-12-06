@@ -29,7 +29,7 @@ Browser steps are mechanical. In a subagent, use `haiku` for one provider run; u
    Never use type_text for prompts: newline can submit early.
 7. Run `bin/js.sh` with `js/send.ts` from PROVIDER. Require ok=true.
    Wait for generation or a new assistant answer before starting the stability
-   check. For Grok, confirm that the newest bubble is an assistant response.
+   check.
    Do not mistake the prompt echo or the previous answer for completion.
 8. Run `MIN_COUNT=$((BASE + 1)) "$ROUTER/bin/wait.sh" "$PAGE" "$PROVIDER" 600`.
    MIN_COUNT makes it skip the previous answer. For flow and dreamina, use

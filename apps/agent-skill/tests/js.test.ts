@@ -45,6 +45,7 @@ function setup(provider: string, fixture = 'ready') {
     'HTMLTextAreaElement',
     'HTMLInputElement',
     'KeyboardEvent',
+    'PointerEvent',
     'sessionStorage',
   ]) {
     vi.stubGlobal(key, key === 'window' ? win : (win as unknown as Record<string, unknown>)[key]);
@@ -352,6 +353,58 @@ describe('provider regressions', () => {
     );
     expect(run('grok', 'read').text).toBe('Only this');
   });
+  it('reads the 2026-12 ChatGPT assistant response once, not per nested markdown', () => {
+    setup('chatgpt');
+    win.document.querySelector('[data-message-author-role="assistant"]')?.remove();
+    win.document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div data-chatgpt-assistant-response><div data-markdown-text-style="assistant-message" class="rZKhxa00"><p>New answer</p></div></div>',
+    );
+    expect(run('chatgpt', 'read')).toMatchObject({ count: 1, text: 'New answer' });
+  });
+  it('reads the 2026-12 Grok assistant message and Send button', () => {
+    setup('grok');
+    for (const el of win.document.querySelectorAll('.message-bubble, button[aria-label="Submit"]'))
+      el.remove();
+    win.document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div data-testid="user-message" data-message-bubble>Question</div><div data-testid="assistant-message" data-message-bubble>Answer</div><button aria-label="Send">Send</button>',
+    );
+    expect(run('grok', 'read')).toMatchObject({ count: 1, text: 'Answer' });
+    expect(run('grok', 'send')).toEqual({ ok: true });
+  });
+  it('lists 2026-12 Grok checkbox menu items and locks Heavy', () => {
+    setup('grok');
+    for (const el of win.document.querySelectorAll('[role="menu"]')) el.remove();
+    win.document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div role="menu"><div role="menuitemcheckbox">Expert</div><div role="menuitemcheckbox">HeavyRequires SuperGrok Heavy</div></div>',
+    );
+    expect(run('grok', 'models')).toEqual(['Expert', 'HeavyRequires SuperGrok Heavy [locked]']);
+    expect(run('grok', 'pick-model', { name: 'Expert' }).ok).toBe(true);
+  });
+  it('does not take a chat title that contains "model" as the model', () => {
+    setup('grok');
+    win.document.querySelector('button[aria-label="Model select"]')?.remove();
+    win.document.body.insertAdjacentHTML(
+      'afterbegin',
+      '<button aria-label="Actions for Best Open Source Design Model"></button><button aria-label="Model: Expert">Expert</button>',
+    );
+    expect(run('grok', 'state').model).toBe('Expert');
+    win.document
+      .querySelector('button[aria-label="Model: Expert"]')
+      ?.addEventListener('click', () => {
+        win.document.body.dataset.opened = 'expert';
+      });
+    expect(run('grok', 'open-models')).toEqual({ ok: true });
+    expect(win.document.body.dataset.opened).toBe('expert');
+    setup('perplexity');
+    win.document.body.insertAdjacentHTML(
+      'afterbegin',
+      '<button aria-label="Apple Foundation Models vs Android ML Kit GenAI: a native SDK matrix"></button><button aria-label="Model">Model</button>',
+    );
+    expect(run('perplexity', 'state').model).toBe('Model');
+  });
   it('counts answers so a follow-up can skip the old one', () => {
     for (const provider of providers) {
       setup(provider);
@@ -364,6 +417,26 @@ describe('provider regressions', () => {
       ok: true,
       picked: '3.8 Flash',
     });
+  });
+  it('lists and picks 2026-12 Gemini modes by their model sublabel', () => {
+    setup('gemini');
+    for (const el of win.document.querySelectorAll(
+      'gem-menu-item, [data-test-id^="bard-mode-option-"]',
+    ))
+      el.remove();
+    win.document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div popover><gem-menu-item data-mode-id="a" data-test-id="bard-mode-option-a"><span class="label">Deeper analysis</span><div class="sublabel">4 Neon</div></gem-menu-item><gem-menu-item data-mode-id="upsell_MODE_CATEGORY_ULTRA" data-test-id="bard-mode-option-upsell_MODE_CATEGORY_ULTRA"><span class="label">Code &amp; complex work</span><div class="sublabel">4 Carbon</div></gem-menu-item></div>',
+    );
+    expect(run('gemini', 'models')).toEqual([
+      'Deeper analysis (4 Neon)',
+      'Code & complex work (4 Carbon) [locked]',
+    ]);
+    expect(run('gemini', 'pick-model', { name: 'Neon' })).toEqual({
+      ok: true,
+      picked: 'Deeper analysis',
+    });
+    expect(run('gemini', 'pick-model', { name: 'Carbon' }).ok).toBe(false);
   });
   it('keeps legacy Gemini aliases', () => {
     setup('gemini');

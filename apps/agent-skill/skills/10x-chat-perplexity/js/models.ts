@@ -9,7 +9,7 @@
   };
   return [
     ...document.querySelectorAll(
-      '[role="menu"] [role="menuitem"], [role="listbox"] [role="option"]',
+      '[role="menu"] [role^="menuitem"], [role="listbox"] [role="option"]',
     ),
   ]
     .filter(visible)
