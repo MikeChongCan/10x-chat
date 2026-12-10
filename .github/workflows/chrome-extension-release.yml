@@ -107,6 +107,14 @@ jobs:
           }
           fetch_status
           if jq -e --arg version "$VERSION" '
+            .publishedItemRevisionStatus |
+            (.state == "PUBLISHED" or .state == "PUBLISHED_TO_TESTERS") and
+            any(.distributionChannels[]?; .crxVersion == $version)
+          ' "$RUNNER_TEMP/chrome-status.json"; then
+            printf '### Chrome Web Store\nVersion %s is already published.\n' "$VERSION" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if jq -e --arg version "$VERSION" '
             .submittedItemRevisionStatus |
             (.state == "PENDING_REVIEW" or .state == "STAGED") and
             any(.distributionChannels[]?; .crxVersion == $version)
@@ -160,9 +168,15 @@ jobs:
           for ATTEMPT in {1..30}; do
             fetch_status
             if jq -e --arg version "$VERSION" '
-              .submittedItemRevisionStatus |
-              (.state == "PENDING_REVIEW" or .state == "STAGED") and
-              any(.distributionChannels[]?; .crxVersion == $version)
+              (
+                .submittedItemRevisionStatus |
+                (.state == "PENDING_REVIEW" or .state == "STAGED") and
+                any(.distributionChannels[]?; .crxVersion == $version)
+              ) or (
+                .publishedItemRevisionStatus |
+                (.state == "PUBLISHED" or .state == "PUBLISHED_TO_TESTERS") and
+                any(.distributionChannels[]?; .crxVersion == $version)
+              )
             ' "$RUNNER_TEMP/chrome-status.json"; then
               SUBMITTED=true
               break
