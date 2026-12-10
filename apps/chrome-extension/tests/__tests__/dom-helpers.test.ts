@@ -1,8 +1,11 @@
 import {
   waitForElement,
+  waitForFirstMatchingElement,
   setNativeValue,
   dispatchInputEvents,
+  clearContentEditableText,
   setContentEditableText,
+  editorMatchesText,
   findSendButton,
   clickSendWhenReady
 } from "../../src/contents/lib/dom-helpers"
@@ -42,6 +45,54 @@ describe("dom-helpers", () => {
     })
   })
 
+  describe("waitForFirstMatchingElement", () => {
+    it("skips hidden ancestors and selects the visible matching editor", async () => {
+      const hiddenWrapper = document.createElement("div")
+      hiddenWrapper.style.display = "none"
+      const hiddenEditor = document.createElement("div")
+      hiddenEditor.className = "ProseMirror"
+      hiddenEditor.setAttribute("contenteditable", "true")
+      hiddenWrapper.appendChild(hiddenEditor)
+
+      const visibleWrapper = document.createElement("div")
+      const visibleEditor = document.createElement("div")
+      visibleEditor.className = "ProseMirror"
+      visibleEditor.setAttribute("contenteditable", "true")
+      visibleWrapper.appendChild(visibleEditor)
+
+      document.body.appendChild(hiddenWrapper)
+      document.body.appendChild(visibleWrapper)
+
+      const found = await waitForFirstMatchingElement<HTMLElement>(
+        ["div.ProseMirror[contenteditable='true']"],
+        500
+      )
+      expect(found).toBe(visibleEditor)
+    })
+
+    it("resolves when a hidden element later becomes visible", async () => {
+      const wrapper = document.createElement("div")
+      wrapper.style.display = "none"
+      const editor = document.createElement("div")
+      editor.className = "ProseMirror"
+      editor.setAttribute("contenteditable", "true")
+      wrapper.appendChild(editor)
+      document.body.appendChild(wrapper)
+
+      const promise = waitForFirstMatchingElement<HTMLElement>(
+        ["div.ProseMirror[contenteditable='true']"],
+        1000
+      )
+
+      setTimeout(() => {
+        wrapper.style.display = ""
+      }, 30)
+
+      const found = await promise
+      expect(found).toBe(editor)
+    })
+  })
+
   describe("setNativeValue and dispatchInputEvents for textarea", () => {
     it("sets value on HTMLTextAreaElement and dispatches input/change events", () => {
       const textarea = document.createElement("textarea")
@@ -76,6 +127,76 @@ describe("dom-helpers", () => {
 
       expect(editor.textContent).toBe("Testing Prompt Injection")
       expect(inputEventReceived).not.toBeNull()
+    })
+
+    it("falls back when execCommand returns true without replacing existing text", () => {
+      const editor = document.createElement("div")
+      editor.className = "ProseMirror"
+      editor.setAttribute("contenteditable", "true")
+      editor.innerHTML = "<p>previous prompt</p>"
+      document.body.appendChild(editor)
+
+      const originalExecCommand = document.execCommand
+      document.execCommand = jest.fn().mockReturnValue(true)
+      try {
+        setContentEditableText(editor, "new prompt")
+      } finally {
+        document.execCommand = originalExecCommand
+      }
+
+      expect(editorMatchesText(editor, "new prompt")).toBe(true)
+      expect(editor.textContent).toBe("new prompt")
+    })
+
+    it("splits multiline prompts into ProseMirror paragraphs and clears cleanly", () => {
+      const editor = document.createElement("div")
+      editor.className = "ProseMirror"
+      editor.setAttribute("contenteditable", "true")
+      document.body.appendChild(editor)
+
+      const originalExecCommand = document.execCommand
+      document.execCommand = jest.fn().mockReturnValue(false)
+      try {
+        setContentEditableText(editor, "line one\nline two")
+        expect(editor.querySelectorAll("p")).toHaveLength(2)
+        expect(editorMatchesText(editor, "line one\nline two")).toBe(true)
+
+        clearContentEditableText(editor)
+        expect(editor.textContent?.trim()).toBe("")
+      } finally {
+        document.execCommand = originalExecCommand
+      }
+    })
+
+    it("reads inline hard line breaks as newlines while ignoring trailing placeholder breaks", () => {
+      const editor = document.createElement("div")
+      editor.className = "ProseMirror"
+      editor.setAttribute("contenteditable", "true")
+      editor.innerHTML =
+        "<p>first<br>second<br class='ProseMirror-trailingBreak'></p><p><br></p><p>third</p>"
+      document.body.appendChild(editor)
+
+      expect(editorMatchesText(editor, "first\nsecond\n\nthird")).toBe(true)
+    })
+
+    it("rejects prompts whose line breaks, indentation, or boundary whitespace differ", () => {
+      const editor = document.createElement("div")
+      editor.className = "ProseMirror"
+      editor.setAttribute("contenteditable", "true")
+      editor.innerHTML = "<p>if ok: run()</p>"
+      document.body.appendChild(editor)
+
+      expect(editorMatchesText(editor, "if ok:\n    run()")).toBe(false)
+
+      editor.innerHTML = "<p>run()</p>"
+      expect(editorMatchesText(editor, "    run()")).toBe(false)
+      expect(editorMatchesText(editor, "run()\n")).toBe(false)
+
+      editor.innerHTML = "<p>\u00a0\u00a0\u00a0\u00a0run()</p>"
+      expect(editorMatchesText(editor, "    run()")).toBe(true)
+
+      editor.innerHTML = "<p>first</p><p>second</p><p><br></p>"
+      expect(editorMatchesText(editor, "first\nsecond\n")).toBe(true)
     })
   })
 
@@ -115,6 +236,55 @@ describe("dom-helpers", () => {
 
       await clickSendWhenReady(container, button, ["button[data-testid='send-button']"], 500)
       expect(clicked).toBe(true)
+    })
+
+    it("skips hidden and aria-disabled send buttons to find the visible enabled button", () => {
+      const container = document.createElement("div")
+
+      const hiddenWrap = document.createElement("div")
+      hiddenWrap.style.display = "none"
+      const hiddenBtn = document.createElement("button")
+      hiddenBtn.type = "submit"
+      hiddenWrap.appendChild(hiddenBtn)
+
+      const disabledBtn = document.createElement("button")
+      disabledBtn.type = "submit"
+      disabledBtn.setAttribute("aria-disabled", "true")
+
+      const visibleBtn = document.createElement("button")
+      visibleBtn.type = "submit"
+
+      container.appendChild(hiddenWrap)
+      container.appendChild(disabledBtn)
+      container.appendChild(visibleBtn)
+      document.body.appendChild(container)
+
+      const found = findSendButton(container, ["button[type='submit']"])
+      expect(found).toBe(visibleBtn)
+    })
+
+    it("aborts clickSendWhenReady without clicking or pressing Enter when guarded", async () => {
+      const container = document.createElement("div")
+      const editor = document.createElement("div")
+      let enterDispatched = false
+      editor.addEventListener("keydown", () => {
+        enterDispatched = true
+      })
+      container.appendChild(editor)
+      document.body.appendChild(container)
+
+      const sent = await clickSendWhenReady(
+        container,
+        editor,
+        ["button[type='submit']"],
+        120,
+        {
+          canSend: () => false
+        }
+      )
+
+      expect(sent).toBe(false)
+      expect(enterDispatched).toBe(false)
     })
   })
 

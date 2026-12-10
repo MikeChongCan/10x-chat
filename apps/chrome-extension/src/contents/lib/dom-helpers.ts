@@ -1,4 +1,19 @@
 const DEFAULT_WAIT_TIMEOUT_MS = 30_000
+export const isElementVisible = (element: Element): boolean => {
+  if (!(element instanceof HTMLElement) || !element.isConnected) {
+    return false
+  }
+  if (element.closest("[hidden], [aria-hidden='true'], [inert]")) {
+    return false
+  }
+  for (let node: HTMLElement | null = element; node; node = node.parentElement) {
+    const style = window.getComputedStyle(node)
+    if (style.display === "none" || style.visibility === "hidden") {
+      return false
+    }
+  }
+  return true
+}
 
 /**
  * Wait for a DOM element matching `selector` to appear.
@@ -42,8 +57,12 @@ export const waitForFirstMatchingElement = <T extends Element = Element>(
   return new Promise((resolve) => {
     const findMatch = (): T | null => {
       for (const sel of selectors) {
-        const found = document.querySelector<T>(sel)
-        if (found) return found
+        const matches = document.querySelectorAll<T>(sel)
+        for (const candidate of matches) {
+          if (isElementVisible(candidate)) {
+            return candidate
+          }
+        }
       }
       return null
     }
@@ -54,18 +73,32 @@ export const waitForFirstMatchingElement = <T extends Element = Element>(
       return
     }
 
+    let settled = false
+    const finish = (match: T | null) => {
+      if (settled) {
+        return
+      }
+      settled = true
+      observer.disconnect()
+      clearTimeout(timer)
+      resolve(match)
+    }
+
     const observer = new MutationObserver(() => {
       const match = findMatch()
       if (match) {
-        observer.disconnect()
-        resolve(match)
+        finish(match)
       }
     })
 
-    observer.observe(document.body, { childList: true, subtree: true })
-    setTimeout(() => {
-      observer.disconnect()
-      resolve(null)
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["style", "class", "hidden", "aria-hidden", "inert"]
+    })
+    const timer = setTimeout(() => {
+      finish(null)
     }, timeout)
   })
 }
@@ -103,18 +136,135 @@ export const dispatchInputEvents = (element: Element) => {
   element.dispatchEvent(new Event("change", { bubbles: true }))
 }
 
-/**
- * Set text inside a contenteditable element using execCommand
- * (preserves undo history) with robust fallbacks for background tabs
- * where `execCommand` and `window.getSelection()` are no-ops.
- */
+const BLOCK_CHILD_TAG = /^(P|DIV|LI|PRE|BLOCKQUOTE|H[1-6])$/
+
+const readInlineText = (node: Node): string => {
+  if (node.nodeType === Node.TEXT_NODE) {
+    return node.textContent ?? ""
+  }
+  if (!(node instanceof Element)) {
+    return ""
+  }
+  if (node.tagName === "BR") {
+    return node.classList.contains("ProseMirror-trailingBreak") ? "" : "\n"
+  }
+  let text = ""
+  for (const child of Array.from(node.childNodes)) {
+    text += readInlineText(child)
+  }
+  return text
+}
+
+const readBlockElementText = (block: Element): string => {
+  if (
+    block.childNodes.length === 1 &&
+    block.firstChild instanceof Element &&
+    block.firstChild.tagName === "BR"
+  ) {
+    return ""
+  }
+  return readInlineText(block)
+}
+
+export const readEditorText = (element: Element): string => {
+  if (
+    element instanceof HTMLTextAreaElement ||
+    element instanceof HTMLInputElement
+  ) {
+    return element.value
+  }
+  const children = Array.from(element.children)
+  const hasDirectText = Array.from(element.childNodes).some(
+    (node) =>
+      node.nodeType === Node.TEXT_NODE &&
+      (node.textContent ?? "").trim().length > 0
+  )
+  if (
+    children.length > 0 &&
+    !hasDirectText &&
+    children.every((child) => BLOCK_CHILD_TAG.test(child.tagName))
+  ) {
+    return children.map(readBlockElementText).join("\n")
+  }
+  return readBlockElementText(element)
+}
+
+const normalizeComparableText = (text: string): string =>
+  text
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u00a0\u200b\ufeff]/g, (ch) => (ch === "\u00a0" ? " " : ""))
+
+export const editorMatchesText = (
+  element: Element,
+  expected: string
+): boolean =>
+  normalizeComparableText(readEditorText(element)) ===
+  normalizeComparableText(expected)
+
+export const clearContentEditableText = (element: HTMLElement) => {
+  element.focus()
+
+  try {
+    const selection = window.getSelection()
+    if (selection) {
+      selection.removeAllRanges()
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      selection.addRange(range)
+    }
+    const deleted = document.execCommand("delete", false)
+    if (deleted && readEditorText(element).length === 0) {
+      dispatchInputEvents(element)
+      return
+    }
+  } catch {
+  }
+
+  if (element.classList.contains("ProseMirror")) {
+    element.innerHTML = ""
+    const p = document.createElement("p")
+    p.appendChild(document.createElement("br"))
+    element.appendChild(p)
+  } else {
+    element.textContent = ""
+  }
+
+  try {
+    element.dispatchEvent(
+      new InputEvent("beforeinput", {
+        bubbles: true,
+        cancelable: true,
+        inputType: "deleteContentBackward"
+      })
+    )
+  } catch {
+  }
+
+  try {
+    element.dispatchEvent(
+      new InputEvent("input", {
+        bubbles: true,
+        cancelable: true,
+        inputType: "deleteContentBackward"
+      })
+    )
+  } catch {
+    element.dispatchEvent(new Event("input", { bubbles: true }))
+  }
+  element.dispatchEvent(new Event("change", { bubbles: true }))
+}
+
 export const setContentEditableText = (
   element: HTMLElement,
   value: string
 ) => {
+  if (value.length === 0) {
+    clearContentEditableText(element)
+    return
+  }
+
   element.focus()
 
-  // Strategy 1: execCommand (works when tab is focused)
   try {
     const selection = window.getSelection()
     if (selection) {
@@ -124,29 +274,30 @@ export const setContentEditableText = (
       selection.addRange(range)
     }
     const inserted = document.execCommand("insertText", false, value)
-    if (inserted && (element.textContent?.trim().length ?? 0) > 0) {
+    if (inserted && editorMatchesText(element, value)) {
       dispatchInputEvents(element)
       return
     }
   } catch {
-    // execCommand / getSelection can throw on background tabs — fall through
   }
 
-  // Strategy 2: Direct DOM manipulation with synthetic InputEvent.
-  // Lexical and ProseMirror listen for InputEvent with `inputType`,
-  // so we dispatch a realistic event even when execCommand fails
-  // (unfocused / background tabs).
   if (element.classList.contains("ProseMirror")) {
     element.innerHTML = ""
-    const p = document.createElement("p")
-    p.textContent = value
-    element.appendChild(p)
+    const lines = value.replace(/\r\n?/g, "\n").split("\n")
+    for (const line of lines) {
+      const p = document.createElement("p")
+      if (line.length === 0) {
+        p.appendChild(document.createElement("br"))
+      } else {
+        p.textContent = line
+      }
+      element.appendChild(p)
+    }
   } else {
     element.textContent = ""
     element.textContent = value
   }
 
-  // Move caret to end
   try {
     const sel = window.getSelection()
     if (sel) {
@@ -157,10 +308,8 @@ export const setContentEditableText = (
       sel.addRange(r)
     }
   } catch {
-    // getSelection can throw on background tabs — benign
   }
 
-  // Dispatch beforeinput and input events so rich editors detect the change
   try {
     element.dispatchEvent(
       new InputEvent("beforeinput", {
@@ -171,7 +320,6 @@ export const setContentEditableText = (
       })
     )
   } catch {
-    // beforeinput not supported in some older environments — benign
   }
 
   try {
@@ -200,47 +348,62 @@ export const createEnterKeyEvent = (): KeyboardEvent =>
     cancelable: true
   })
 
-/**
- * Find the first enabled send/submit button within a container.
- * Returns `null` when no viable button is found.
- */
+const isEnabledVisibleButton = (
+  button: HTMLButtonElement | null
+): button is HTMLButtonElement => {
+  if (!button || button.disabled) {
+    return false
+  }
+  if ((button.getAttribute("aria-disabled") || "").toLowerCase() === "true") {
+    return false
+  }
+  return isElementVisible(button)
+}
+
 export const findSendButton = (
   root: Document | Element,
   extraSelectors: string[] = []
 ): HTMLButtonElement | null => {
   for (const selector of extraSelectors) {
-    const match = root.querySelector<HTMLButtonElement>(selector)
-    if (match && !match.disabled) {
+    const matches = Array.from(root.querySelectorAll<HTMLButtonElement>(selector))
+    const match = matches.find(isEnabledVisibleButton)
+    if (match) {
       return match
     }
   }
 
-  // Try finding button containing send icons (language independent, e.g. Gemini)
-  const sendIcon = root.querySelector(
-    "mat-icon[fonticon='send'], mat-icon[data-mat-icon-name='send']"
+  const sendIcons = Array.from(
+    root.querySelectorAll(
+      "mat-icon[fonticon='send'], mat-icon[data-mat-icon-name='send']"
+    )
   )
-  if (sendIcon) {
+  for (const sendIcon of sendIcons) {
     const button = sendIcon.closest("button")
-    if (button && !button.disabled) {
+    if (isEnabledVisibleButton(button)) {
       return button
     }
   }
 
-  const submit = root.querySelector<HTMLButtonElement>("button[type='submit']")
-  if (submit && !submit.disabled) {
+  const submits = Array.from(
+    root.querySelectorAll<HTMLButtonElement>("button[type='submit']")
+  )
+  const submit = submits.find(isEnabledVisibleButton)
+  if (submit) {
     return submit
   }
   const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>("button"))
   return (
     buttons.find((button) => {
+      if (!isEnabledVisibleButton(button)) {
+        return false
+      }
       const label = (button.getAttribute("aria-label") || "").toLowerCase()
       const isSearchMatch = label.includes("search") && !label.includes("research")
       return (
-        !button.disabled &&
-        (label.includes("send") ||
-          label.includes("submit") ||
-          isSearchMatch ||
-          label.includes("ask"))
+        label.includes("send") ||
+        label.includes("submit") ||
+        isSearchMatch ||
+        label.includes("ask")
       )
     }) || null
   )
@@ -249,28 +412,48 @@ export const findSendButton = (
 /**
  * Repeatedly poll for a send button, click when ready, fall back to Enter key.
  */
+export type ClickSendOptions = {
+  shouldAbort?: () => boolean
+  canSend?: () => boolean
+  findButton?: (root: Document | Element) => HTMLButtonElement | null
+}
+
 export const clickSendWhenReady = async (
   container: Document | Element,
   fallbackTarget: Element,
   extraButtonSelectors: string[] = [],
-  timeout = DEFAULT_WAIT_TIMEOUT_MS
-) => {
+  timeout = DEFAULT_WAIT_TIMEOUT_MS,
+  options?: ClickSendOptions
+): Promise<boolean> => {
+  const resolveButton =
+    options?.findButton ??
+    ((root: Document | Element) => findSendButton(root, extraButtonSelectors))
   const deadline = Date.now() + timeout
   while (Date.now() < deadline) {
-    const button = findSendButton(container, extraButtonSelectors)
+    if (options?.shouldAbort?.()) {
+      return false
+    }
+    const button = resolveButton(container)
     if (button) {
-      const ariaDisabled = (
-        button.getAttribute("aria-disabled") || ""
-      ).toLowerCase()
-      if (ariaDisabled !== "true") {
-        button.click()
-        return
+      if (options?.shouldAbort?.()) {
+        return false
       }
+      if (options?.canSend && !options.canSend()) {
+        return false
+      }
+      button.click()
+      return true
     }
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
-  // Fallback: simulate Enter key
+  if (options?.shouldAbort?.()) {
+    return false
+  }
+  if (options?.canSend && !options.canSend()) {
+    return false
+  }
   fallbackTarget.dispatchEvent(createEnterKeyEvent())
+  return true
 }
 
 export type ImagePayload = {
