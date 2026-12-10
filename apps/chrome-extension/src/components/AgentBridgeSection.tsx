@@ -58,30 +58,59 @@ export function AgentBridgeSection({ sectionClass }: Props) {
   }
 
   return (
-    <section className="mb-8">
-      <div className="flex items-baseline justify-between mb-1">
-        <h2 className="text-sm font-semibold">{i18n("agentBridgeTitle")}</h2>
-        <span role="status" className="text-xs text-muted-foreground">
+    <section>
+      <div className="flex items-center justify-between mb-2.5 px-0.5">
+        <div>
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            {i18n("agentBridgeTitle")}
+          </h2>
+          <p className="text-xs text-muted-foreground mt-0.5">{i18n("agentBridgeDesc")}</p>
+        </div>
+        <span
+          role="status"
+          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium shrink-0 ${
+            granted
+              ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+              : "bg-muted text-muted-foreground"
+          }`}
+        >
+          <span className="w-1.5 h-1.5 rounded-full bg-current" />
           {granted ? i18n("agentBridgeOn") : i18n("agentBridgeOff")}
         </span>
       </div>
-      <p className="text-sm text-muted-foreground mb-3">{i18n("agentBridgeDesc")}</p>
-      <div className={`${sectionClass} px-4 py-3`}>
-        <ol className="list-decimal pl-5 text-xs text-muted-foreground space-y-1">
-          <li>
-            {i18n("agentBridgeStepInstall")}{" "}
-            <code className="font-mono text-foreground">skills/10x-chat/bridge/install.sh</code>
+      <div className={`${sectionClass} px-4.5 py-4`}>
+        <ol className="text-xs text-muted-foreground space-y-2.5">
+          <li className="flex items-start gap-2.5">
+            <span className="w-5 h-5 rounded-full bg-muted border border-border/70 text-foreground text-[10px] font-semibold inline-flex items-center justify-center shrink-0 mt-0.5">
+              1
+            </span>
+            <span className="leading-relaxed">
+              {i18n("agentBridgeStepInstall")}{" "}
+              <code className="font-mono text-[11px] text-foreground bg-muted px-1.5 py-0.5 rounded border border-border/70">
+                skills/10x-chat/bridge/install.sh
+              </code>
+            </span>
           </li>
-          <li>{i18n("agentBridgeStepEnable")}</li>
-          <li>{i18n("agentBridgeStepUserScripts")}</li>
+          <li className="flex items-start gap-2.5">
+            <span className="w-5 h-5 rounded-full bg-muted border border-border/70 text-foreground text-[10px] font-semibold inline-flex items-center justify-center shrink-0 mt-0.5">
+              2
+            </span>
+            <span className="leading-relaxed">{i18n("agentBridgeStepEnable")}</span>
+          </li>
+          <li className="flex items-start gap-2.5">
+            <span className="w-5 h-5 rounded-full bg-muted border border-border/70 text-foreground text-[10px] font-semibold inline-flex items-center justify-center shrink-0 mt-0.5">
+              3
+            </span>
+            <span className="leading-relaxed">{i18n("agentBridgeStepUserScripts")}</span>
+          </li>
         </ol>
-        <div className="flex items-center gap-3 mt-3">
+        <div className="flex items-center gap-3 mt-4">
           {granted ? (
-            <Button variant="outline" onClick={disable} className="h-8 px-3 text-sm">
+            <Button variant="outline" onClick={disable} className="h-8 px-3.5 rounded-full text-xs">
               {i18n("agentBridgeDisable")}
             </Button>
           ) : (
-            <Button onClick={enable} className="h-8 px-3 text-sm">
+            <Button onClick={enable} className="h-8 px-3.5 rounded-full text-xs">
               {i18n("agentBridgeEnable")}
             </Button>
           )}

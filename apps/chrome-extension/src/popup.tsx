@@ -6,19 +6,20 @@ import { Button } from "./components/ui/button"
 import { Textarea } from "./components/ui/textarea"
 import { Checkbox } from "./components/ui/checkbox"
 import { Label } from "./components/ui/label"
+import { ServiceMark, type ServiceId } from "./components/ServiceMark"
 import iconUrl from "../assets/icon.png"
-import { 
-  GearSix, 
-  SpinnerGap,
-  RocketLaunch,
+import {
+  ArrowUp,
   ArrowsClockwise,
-  ListChecks,
-  X,
-  Paperclip,
-  Image as ImageIcon,
-  Trash,
+  Check,
   FileText,
-  Check
+  GearSix,
+  Image as ImageIcon,
+  ListChecks,
+  Paperclip,
+  SpinnerGap,
+  Trash,
+  X
 } from "@phosphor-icons/react"
 import "./style.css"
 
@@ -440,13 +441,12 @@ function IndexPopup() {
 
   return (
     <div
-      className="w-[360px] bg-background text-foreground select-none font-sans text-xs antialiased"
+      className="w-[404px] bg-popover text-foreground select-none font-sans text-xs antialiased p-3.5 space-y-2.5"
       onDragEnter={handleDragEnter}
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      {/* Hidden file input */}
       <input
         ref={fileInputRef}
         type="file"
@@ -461,42 +461,55 @@ function IndexPopup() {
         }}
       />
 
-      {/* Header */}
-      <div className="px-4.5 pt-4 pb-3 flex items-center justify-between border-b border-border">
-        <div className="flex items-center gap-2.5">
+      <div className="flex items-center justify-between px-0.5">
+        <div className="flex items-center gap-2 min-w-0">
           <img
             src={iconUrl}
             alt="10x Chat"
-            className="w-7 h-7 rounded-md border border-border object-cover"
+            className="w-6 h-6 rounded-[7px] border border-border/70 shadow-2xs object-cover shrink-0"
           />
-          <div>
-            <h1 className="text-sm font-semibold tracking-tight text-foreground leading-none">
-              {i18n("appTitle")}
-            </h1>
-            <p className="text-xs text-muted-foreground mt-1 leading-none">
-              {i18n("appSubtitle")}
-            </p>
-          </div>
+          <h1 className="text-[14px] font-semibold tracking-tight text-foreground leading-none truncate">
+            {i18n("appTitle")}
+          </h1>
+          <span
+            className={cn(
+              "inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium tabular-nums transition-colors shrink-0",
+              activeSelection.length > 0
+                ? "bg-foreground text-background"
+                : "bg-muted text-muted-foreground border border-border/70"
+            )}
+          >
+            {activeSelection.length > 0
+              ? i18nCount("servicesSelected", activeSelection.length)
+              : i18nCount("servicesActive", enabledCount)}
+          </span>
         </div>
-        <div className="flex items-center gap-1">
+
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={handleClipPage}
             disabled={isClipping}
-            className="w-7 h-7 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/70 flex items-center justify-center transition-colors disabled:opacity-50"
+            className={cn(
+              "h-7 px-2 rounded-lg inline-flex items-center gap-1.5 text-[11.5px] font-medium transition-colors disabled:opacity-50",
+              clipSuccess
+                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                : "text-muted-foreground hover:text-foreground hover:bg-accent"
+            )}
             title={i18n("clipToMarkdown")}
           >
             {isClipping ? (
-              <SpinnerGap className="w-4 h-4 animate-spin text-foreground" weight="bold" />
+              <SpinnerGap className="w-3.5 h-3.5 animate-spin text-foreground" weight="bold" />
             ) : clipSuccess ? (
-              <Check className="w-4 h-4 text-emerald-500" weight="bold" />
+              <Check className="w-3.5 h-3.5" weight="bold" />
             ) : (
-              <FileText className="w-4 h-4" weight="bold" />
+              <FileText className="w-3.5 h-3.5" weight="bold" />
             )}
           </button>
           <button
+            type="button"
             onClick={handleOpenOptions}
-            className="w-7 h-7 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted/70 flex items-center justify-center transition-colors"
+            className="w-7 h-7 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent flex items-center justify-center transition-colors"
             title={i18n("settings")}
           >
             <GearSix className="w-4 h-4" weight="bold" />
@@ -504,160 +517,55 @@ function IndexPopup() {
         </div>
       </div>
 
-      {/* Service badges */}
-      <div className="px-4.5 py-2.5 border-b border-border">
-        <div className="flex items-center justify-between mb-1.5">
-          <span className="text-xs font-medium text-foreground">
-            {activeSelection.length > 0
-              ? i18nCount("servicesSelected", activeSelection.length)
-              : i18nCount("servicesActive", enabledCount)}
-          </span>
-          <span className="text-xs text-muted-foreground tabular-nums">
-            {targetCount}/5
-          </span>
-        </div>
-        <div className="flex flex-wrap gap-1">
-          {(Object.entries(enabledServices) as Array<[keyof ServiceConfig, boolean]>)
-            .filter(([_, enabled]) => enabled)
-            .map(([service]) => {
-              const isSelected = activeSelection.includes(service)
-              const isDimmed = activeSelection.length > 0 && !isSelected
-              return (
-                <button
-                  key={service}
-                  type="button"
-                  data-testid={`service-chip-${service}`}
-                  aria-pressed={isSelected}
-                  onClick={() => handleServiceChipClick(service)}
-                  title={i18n("serviceChipHint")}
-                  className={cn(
-                    "inline-flex items-center text-xs px-2 py-0.5 rounded-md border transition-colors",
-                    isSelected
-                      ? "bg-foreground text-background border-foreground"
-                      : "bg-background text-foreground border-border hover:bg-muted",
-                    isDimmed && "opacity-50"
-                  )}
-                >
-                  {serviceNames[service]}
-                </button>
-              )
-            })}
-        </div>
-        <p className="mt-1.5 text-[10px] text-muted-foreground">
-          {activeSelection.length > 0 ? (
-            <button
-              type="button"
-              onClick={() => setSelectedServices([])}
-              className="underline hover:text-foreground transition-colors"
-            >
-              {i18n("serviceChipClear")}
-            </button>
-          ) : (
-            i18n("serviceChipHint")
-          )}
-        </p>
-      </div>
+      <div className="relative rounded-2xl border border-border/80 bg-card shadow-xs focus-within:border-ring/70 focus-within:ring-2 focus-within:ring-ring/20 transition-all overflow-hidden">
+        <Label htmlFor="query-textarea" className="sr-only">
+          {i18n("yourQuestions")}
+        </Label>
 
-      {/* Input zone */}
-      <div className="px-4.5 pt-3 pb-2.5">
-        <div className="flex items-center justify-between mb-1.5">
-          <Label className="text-xs font-medium text-foreground">
-            {i18n("yourQuestions")}
-          </Label>
-          {(!isFormEmpty) && (
-            <button
-              onClick={handleReset}
-              className="p-1 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors flex items-center gap-1 text-[10px]"
-              title={i18n("clearQuery")}
-            >
-              <X className="h-3 w-3" weight="bold" />
-            </button>
-          )}
-        </div>
-
-        <div className="relative rounded-lg border border-input focus-within:border-foreground/50 focus-within:ring-1 focus-within:ring-foreground/20 transition-colors bg-background overflow-hidden">
-          {/* Drag & drop overlay */}
-          {isDragging && (
-            <div className="absolute inset-0 z-20 bg-background/90 border-2 border-dashed border-primary rounded-lg flex flex-col items-center justify-center gap-1.5 text-center p-4">
-              <ImageIcon className="w-6 h-6 text-primary" weight="regular" />
-              <span className="text-xs font-semibold text-foreground">{i18n("dropImagesTitle")}</span>
-              <span className="text-[10px] text-muted-foreground">{i18n("dropImagesHint")}</span>
-            </div>
-          )}
-
-          <Textarea
-            ref={textareaRef}
-            value={query}
-            onChange={handleQueryChange}
-            onPaste={handlePaste}
-            onKeyDown={(e) => {
-              if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !isLoading) {
-                e.preventDefault()
-                handleSubmit()
-              }
-            }}
-            placeholder={i18n("submitShortcut", [submitKeyHint])}
-            rows={3}
-            className="w-full resize-none border-0 bg-transparent text-xs text-foreground placeholder:text-muted-foreground/70 focus-visible:ring-0 p-3 leading-relaxed"
-            disabled={isLoading}
-          />
-
-          {/* Bottom input toolbar */}
-          <div className="px-2.5 py-1.5 border-t border-border bg-muted/40 flex items-center justify-between">
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                title={i18n("attachImagesTooltip")}
-              >
-                <Paperclip className="w-3.5 h-3.5" weight="bold" />
-                <span>{i18n("attachImages")}</span>
-                {images.length > 0 && (
-                  <span className="ml-0.5 px-1 py-0.5 rounded-full bg-foreground text-background text-[10px] font-medium tabular-nums">
-                    {images.length}
-                  </span>
-                )}
-              </button>
-            </div>
-            <span className="text-[10px] text-muted-foreground font-mono">
-              {submitKeyHint}
-            </span>
+        {isDragging && (
+          <div className="absolute inset-0 z-20 bg-card/90 backdrop-blur-sm border-2 border-dashed border-ring rounded-2xl flex flex-col items-center justify-center gap-1.5 text-center p-4">
+            <ImageIcon className="w-6 h-6 text-ring" weight="regular" />
+            <span className="text-xs font-semibold text-foreground">{i18n("dropImagesTitle")}</span>
+            <span className="text-[11px] text-muted-foreground">{i18n("dropImagesHint")}</span>
           </div>
-        </div>
-
-        {notice && (
-          <p
-            role="status"
-            className={`mt-1.5 text-xs leading-snug ${
-              noticeType === "success"
-                ? "text-emerald-600 dark:text-emerald-400 font-medium"
-                : "text-destructive"
-            }`}
-          >
-            {notice}
-          </p>
         )}
 
-        {/* Attached image preview chips */}
+        <Textarea
+          id="query-textarea"
+          ref={textareaRef}
+          value={query}
+          onChange={handleQueryChange}
+          onPaste={handlePaste}
+          onKeyDown={(e) => {
+            if ((e.ctrlKey || e.metaKey) && e.key === "Enter" && !isLoading) {
+              e.preventDefault()
+              handleSubmit()
+            }
+          }}
+          placeholder={i18n("submitShortcut", [submitKeyHint])}
+          rows={3}
+          className="w-full min-h-[88px] resize-none border-0 bg-transparent text-[13.5px] text-foreground placeholder:text-muted-foreground/75 focus-visible:ring-0 px-3.5 pt-3 pb-1.5 leading-relaxed"
+          disabled={isLoading}
+        />
+
         {images.length > 0 && (
-          <div className="mt-3">
-            <div className="flex items-center justify-between mb-1.5 text-[10px] text-muted-foreground">
+          <div className="px-3.5 pb-2">
+            <div className="flex items-center justify-between mb-1.5 text-[11px] text-muted-foreground">
               <span className="font-medium">{i18nCount("attachedImages", images.length)}</span>
               <button
                 type="button"
                 onClick={handleClearImages}
-                className="hover:text-destructive transition-colors flex items-center gap-0.5 text-[10px]"
+                className="hover:text-destructive transition-colors inline-flex items-center gap-1 text-[11px]"
               >
-                <Trash className="w-2.5 h-2.5" />
+                <Trash className="w-3 h-3" />
                 {i18n("clearImages")}
               </button>
             </div>
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+            <div className="flex items-center gap-2 overflow-x-auto pb-0.5 scrollbar-none">
               {images.map((img) => (
                 <div
                   key={img.id}
-                  className="relative group shrink-0 w-11 h-11 rounded-lg overflow-hidden border border-border bg-muted/40"
+                  className="relative group shrink-0 w-11 h-11 rounded-xl overflow-hidden border border-border bg-muted/50"
                 >
                   <img
                     src={img.dataUrl}
@@ -667,7 +575,7 @@ function IndexPopup() {
                   <button
                     type="button"
                     onClick={() => handleRemoveImage(img.id)}
-                    className="absolute inset-0 bg-black/50 text-white opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity"
+                    className="absolute inset-0 bg-black/55 text-white opacity-0 group-hover:opacity-100 flex items-center justify-center transition-opacity"
                     title={i18n("removeImage", [img.name])}
                   >
                     <X className="w-3.5 h-3.5" weight="bold" />
@@ -677,104 +585,191 @@ function IndexPopup() {
             </div>
           </div>
         )}
+
+        <div className="px-2.5 pb-2.5 pt-1 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 h-7 px-2 rounded-lg text-[11.5px] font-medium text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+              title={i18n("attachImagesTooltip")}
+            >
+              <Paperclip className="w-3.5 h-3.5" weight="bold" />
+              <span>{i18n("attachImages")}</span>
+              {images.length > 0 && (
+                <span className="px-1.5 py-0.25 rounded-full bg-foreground text-background text-[10px] font-semibold tabular-nums">
+                  {images.length}
+                </span>
+              )}
+            </button>
+            {!isFormEmpty && (
+              <button
+                type="button"
+                onClick={handleReset}
+                className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+                title={i18n("clearQuery")}
+              >
+                <X className="h-3.5 w-3.5" weight="bold" />
+              </button>
+            )}
+          </div>
+
+          <Button
+            data-testid="submit-button"
+            onClick={handleSubmit}
+            disabled={isFormEmpty || isLoading || enabledCount === 0}
+            className="h-8 px-3.5 rounded-full font-medium disabled:opacity-35 inline-flex items-center gap-1.5 text-xs shadow-xs"
+          >
+            {isLoading ? (
+              <>
+                <SpinnerGap className="h-3.5 w-3.5 animate-spin" weight="bold" />
+                {i18n("launching")}
+              </>
+            ) : (
+              <>
+                {images.length > 0
+                  ? i18nCount("submitWithImages", images.length)
+                  : i18n("submit")}
+                <span className="text-[10.5px] opacity-65 font-mono">{submitKeyHint}</span>
+                <ArrowUp className="h-3.5 w-3.5" weight="bold" />
+              </>
+            )}
+          </Button>
+        </div>
       </div>
 
-      {/* Options */}
-      <div className="px-4.5 pb-3 space-y-0.5">
-        <label className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-muted/50 transition-colors cursor-pointer group">
-          <Checkbox
-            id="closePreviousTabs"
-            checked={closePreviousTabs}
-            onCheckedChange={handleCloseTabsToggle}
-            className="border-border data-[state=checked]:bg-foreground data-[state=checked]:border-foreground data-[state=checked]:text-background"
-          />
-          <div className="flex items-center gap-2">
-            <X className="w-3.5 h-3.5 text-muted-foreground group-hover:text-foreground transition-colors" weight="bold" />
-            <span className="text-xs text-muted-foreground group-hover:text-foreground transition-colors">
-              {i18n("closePreviousTabs")}
-            </span>
-          </div>
-        </label>
+      {notice && (
+        <p
+          role="status"
+          className={cn(
+            "px-1 text-xs leading-snug",
+            noticeType === "success"
+              ? "text-emerald-600 dark:text-emerald-400 font-medium"
+              : "text-destructive"
+          )}
+        >
+          {notice}
+        </p>
+      )}
 
-        <label className="flex items-start gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-muted/50 transition-colors cursor-pointer group">
+      {enabledCount > 0 ? (
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-[3px] p-[3px] rounded-xl bg-muted/80 border border-border/70">
+            {(Object.entries(enabledServices) as Array<[ServiceId, boolean]>)
+              .filter(([_, enabled]) => enabled)
+              .map(([service]) => {
+                const isSelected = activeSelection.includes(service)
+                const isDimmed = activeSelection.length > 0 && !isSelected
+                return (
+                  <button
+                    key={service}
+                    type="button"
+                    data-testid={`service-chip-${service}`}
+                    aria-pressed={isSelected}
+                    onClick={() => handleServiceChipClick(service)}
+                    title={i18n("serviceChipHint")}
+                    className={cn(
+                      "inline-flex flex-1 items-center justify-center gap-1 h-7 px-1.5 rounded-lg text-[11px] font-medium tracking-tight transition-all whitespace-nowrap",
+                      isSelected
+                        ? "bg-foreground text-background shadow-xs"
+                        : isDimmed
+                          ? "bg-transparent text-muted-foreground opacity-65 hover:opacity-100 hover:text-foreground"
+                          : "bg-card text-foreground shadow-2xs hover:bg-card/80"
+                    )}
+                  >
+                    <ServiceMark service={service} className="w-3 h-3 shrink-0" />
+                    <span>{serviceNames[service]}</span>
+                  </button>
+                )
+              })}
+          </div>
+          {activeSelection.length > 0 && (
+            <div className="flex items-center justify-between px-1">
+              <span className="text-[11px] text-muted-foreground tabular-nums">
+                {targetCount}/{enabledCount}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedServices([])}
+                className="text-[11px] font-medium text-blue-600 dark:text-blue-400 hover:underline transition-colors"
+              >
+                {i18n("serviceChipClear")}
+              </button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="rounded-xl border border-destructive/25 bg-destructive/5 px-3 py-2 flex items-center justify-between gap-2 text-xs text-destructive">
+          <span>{i18n("noServicesEnabled")}</span>
+          <button
+            type="button"
+            onClick={handleOpenOptions}
+            className="underline hover:text-destructive/80 transition-colors font-medium shrink-0"
+          >
+            {i18n("enableServices")}
+          </button>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+        <label
+          htmlFor="continuousMode"
+          title={i18n("continuousModeDescription")}
+          className={cn(
+            "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[11px] font-medium cursor-pointer transition-all border",
+            continuousMode
+              ? "bg-blue-600/10 text-blue-600 dark:text-blue-400 border-blue-600/25"
+              : "bg-muted/80 text-muted-foreground border-border/60 hover:text-foreground hover:bg-accent"
+          )}
+        >
           <Checkbox
             id="continuousMode"
             checked={continuousMode}
             onCheckedChange={handleContinuousToggle}
-            className="mt-0.5 border-border data-[state=checked]:bg-foreground data-[state=checked]:border-foreground data-[state=checked]:text-background"
+            className="sr-only"
           />
-          <div className="flex-1">
-            <div className="flex items-center gap-2">
-              <ArrowsClockwise className="w-3.5 h-3.5 text-muted-foreground group-hover:text-foreground transition-colors" weight="bold" />
-              <span className="text-xs font-medium text-foreground group-hover:text-foreground transition-colors">
-                {i18n("continuousModeLabel")}
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground leading-snug mt-0.5 ml-[22px]">
-              {i18n("continuousModeDescription")}
-            </p>
-          </div>
+          <ArrowsClockwise className="w-3 h-3 shrink-0" weight="bold" />
+          <span>{i18n("continuousModeLabel")}</span>
         </label>
 
-        <label className="flex items-start gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-muted/50 transition-colors cursor-pointer group">
+        <label
+          htmlFor="integrationMode"
+          title={i18n("integrationModeDescription")}
+          className={cn(
+            "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[11px] font-medium cursor-pointer transition-all border",
+            integrationMode
+              ? "bg-blue-600/10 text-blue-600 dark:text-blue-400 border-blue-600/25"
+              : "bg-muted/80 text-muted-foreground border-border/60 hover:text-foreground hover:bg-accent"
+          )}
+        >
           <Checkbox
             id="integrationMode"
             checked={integrationMode}
             onCheckedChange={handleIntegrationToggle}
-            className="mt-0.5 border-border data-[state=checked]:bg-foreground data-[state=checked]:border-foreground data-[state=checked]:text-background"
+            className="sr-only"
           />
-          <div className="flex-1">
-            <div className="flex items-center gap-2">
-              <ListChecks className="w-3.5 h-3.5 text-muted-foreground group-hover:text-foreground transition-colors" weight="bold" />
-              <span className="text-xs font-medium text-foreground group-hover:text-foreground transition-colors">
-                {i18n("integrationModeLabel")}
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground leading-snug mt-0.5 ml-[22px]">
-              {i18n("integrationModeDescription")}
-            </p>
-          </div>
+          <ListChecks className="w-3 h-3 shrink-0" weight="bold" />
+          <span>{i18n("integrationModeLabel")}</span>
         </label>
-      </div>
 
-      {/* Submit button */}
-      <div className="px-4.5 pb-4 pt-1">
-        <Button
-          data-testid="submit-button"
-          onClick={handleSubmit}
-          disabled={isFormEmpty || isLoading || enabledCount === 0}
-          className="w-full h-9 font-medium disabled:opacity-40 flex items-center justify-center gap-2 text-xs"
-        >
-          {isLoading ? (
-            <>
-              <SpinnerGap className="h-3.5 w-3.5 animate-spin" weight="bold" />
-              {i18n("launching")}
-            </>
-          ) : (
-            <>
-              <RocketLaunch className="h-3.5 w-3.5" weight="bold" />
-              {images.length > 0
-                ? i18nCount("submitWithImages", images.length)
-                : i18n("submit")}
-              <span className="ml-auto text-[10px] text-primary-foreground/70 font-mono">
-                {submitKeyHint}
-              </span>
-            </>
+        <label
+          htmlFor="closePreviousTabs"
+          className={cn(
+            "inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full text-[11px] font-medium cursor-pointer transition-all border",
+            closePreviousTabs
+              ? "bg-blue-600/10 text-blue-600 dark:text-blue-400 border-blue-600/25"
+              : "bg-muted/80 text-muted-foreground border-border/60 hover:text-foreground hover:bg-accent"
           )}
-        </Button>
-
-        {enabledCount === 0 && (
-          <p className="text-xs text-destructive text-center mt-2">
-            {i18n("noServicesEnabled")}{" "}
-            <button
-              type="button"
-              onClick={handleOpenOptions}
-              className="underline hover:text-destructive/80 transition-colors font-medium"
-            >
-              {i18n("enableServices")}
-            </button>
-          </p>
-        )}
+        >
+          <Checkbox
+            id="closePreviousTabs"
+            checked={closePreviousTabs}
+            onCheckedChange={handleCloseTabsToggle}
+            className="sr-only"
+          />
+          <X className="w-3 h-3 shrink-0" weight="bold" />
+          <span>{i18n("closePreviousTabs")}</span>
+        </label>
       </div>
     </div>
   )

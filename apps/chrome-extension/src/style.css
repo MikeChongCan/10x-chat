@@ -4,26 +4,50 @@
 
 @layer base {
   :root {
-    --background: 0 0% 99%;
-    --foreground: 220 14% 10%;
+    --background: 240 14% 96%;
+    --foreground: 240 6% 7%;
     --card: 0 0% 100%;
-    --card-foreground: 220 14% 10%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 220 14% 10%;
-    --primary: 220 14% 10%;
+    --card-foreground: 240 6% 7%;
+    --popover: 240 20% 98%;
+    --popover-foreground: 240 6% 7%;
+    --primary: 240 6% 7%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 220 10% 95%;
-    --secondary-foreground: 220 14% 20%;
-    --muted: 220 10% 95%;
-    --muted-foreground: 220 8% 40%;
-    --accent: 220 10% 93%;
-    --accent-foreground: 220 14% 10%;
+    --secondary: 240 11% 95%;
+    --secondary-foreground: 240 6% 18%;
+    --muted: 240 11% 95%;
+    --muted-foreground: 240 5% 42%;
+    --accent: 240 10% 93%;
+    --accent-foreground: 240 6% 7%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 98%;
-    --border: 220 10% 90%;
-    --input: 220 10% 90%;
-    --ring: 220 14% 10%;
-    --radius: 0.5rem;
+    --border: 240 8% 90%;
+    --input: 240 8% 88%;
+    --ring: 221 83% 53%;
+    --radius: 0.75rem;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --background: 240 10% 4%;
+      --foreground: 240 5% 96%;
+      --card: 240 6% 10%;
+      --card-foreground: 240 5% 96%;
+      --popover: 240 6% 7%;
+      --popover-foreground: 240 5% 96%;
+      --primary: 240 5% 96%;
+      --primary-foreground: 240 6% 7%;
+      --secondary: 240 5% 13%;
+      --secondary-foreground: 240 5% 92%;
+      --muted: 240 5% 13%;
+      --muted-foreground: 240 5% 64%;
+      --accent: 240 5% 16%;
+      --accent-foreground: 240 5% 96%;
+      --destructive: 0 72% 58%;
+      --destructive-foreground: 0 0% 98%;
+      --border: 240 5% 17%;
+      --input: 240 5% 20%;
+      --ring: 217 91% 60%;
+    }
   }
 }
 
@@ -34,9 +58,12 @@
   body {
     @apply bg-background text-foreground;
     font-family:
-      system-ui,
       -apple-system,
+      BlinkMacSystemFont,
+      "SF Pro Text",
+      "Inter",
       "Segoe UI",
+      system-ui,
       sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;

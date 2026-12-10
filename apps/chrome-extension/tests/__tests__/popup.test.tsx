@@ -93,7 +93,6 @@ describe("IndexPopup", () => {
       render(<IndexPopup />)
 
       expect(screen.getByText("10x Chat")).toBeInTheDocument()
-      expect(screen.getByText("Ask several AI assistants at once")).toBeInTheDocument()
       expect(screen.getByText("Your Questions")).toBeInTheDocument()
       expect(screen.getByText("Submit")).toBeInTheDocument()
     })
