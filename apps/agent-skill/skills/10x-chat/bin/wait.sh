@@ -28,8 +28,11 @@ poll() {
   [[ -f $file ]] || file="$provider/js/$1.js"
   "$limit" "$remaining" "$base/js.sh" "$page" "$file"
 }
+# At the deadline, report a block or logout only if the last poll still showed it.
+# A pending state from different classes in turn (block, logout, block) never confirms
+# by class; it is reported here with the class of the last poll.
 finish() {
-  if ((bad_code)); then printf '%s\n' "$bad_state"; exit "$bad_code"; fi
+  if ((bad_code && clean == 0)); then printf '%s\n' "$bad_state"; exit "$bad_code"; fi
   exit 124
 }
 while ((SECONDS < deadline)); do

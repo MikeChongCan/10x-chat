@@ -566,7 +566,7 @@ if (args.includes('chrome-existing.new_page')) {
     const isState = request.function.includes('blockedText');
     if (isState) fs.writeFileSync(countFile, String(++count));
     const mode = process.env.MOCK_TRANSPORT;
-    const value = isState ? { loggedIn: mode !== 'login' && !(mode === 'login-blip' && count === 1) && !(mode === 'login-flap' && count % 2 === 1) && !(mode === 'login-two' && count <= 2), blocked: mode === 'blocked' || (mode === 'blocked-blip' && count === 1) ? 'quota' : null, generating: mode === 'timeout' || (mode === 'reset' && count === 3), blockedText: null } : {count: 1, text: mode === 'empty' || mode === 'image' ? '' : 'Final answer', images: mode === 'image' ? ['https://img.example/a.png'] : [], links: []};
+    const value = isState ? { loggedIn: mode !== 'login' && !(mode === 'login-blip' && count === 1) && !(mode === 'login-flap' && count % 2 === 1) && !(mode === 'login-two' && count <= 2), blocked: mode === 'blocked' || ((mode === 'blocked-blip' || mode === 'blocked-then-empty') && count === 1) ? 'quota' : null, generating: mode === 'timeout' || (mode === 'reset' && count === 3), blockedText: null } : {count: 1, text: mode === 'empty' || mode === 'image' || mode === 'blocked-then-empty' ? '' : 'Final answer', images: mode === 'image' ? ['https://img.example/a.png'] : [], links: []};
     process.stdout.write(JSON.stringify(value));
   }
 }
@@ -650,6 +650,18 @@ if (args.includes('chrome-existing.new_page')) {
       REAL_SLEEP: '1',
     });
     expect(result.status, result.stderr).toBe(code);
+  });
+  it('times out with 124, not a stale block, when the page recovered before the deadline', () => {
+    const result = shell(
+      'wait',
+      // 3 s: block, then one clean poll, then the deadline before a second clean poll.
+      ['27', resolve('skills/10x-chat-gemini'), '3'],
+      'blocked-then-empty',
+      {
+        REAL_SLEEP: '1',
+      },
+    );
+    expect(result.status, result.stdout).toBe(124);
   });
   it('finishes an image-only answer', () => {
     const result = shell('wait', ['27', resolve('skills/10x-chat-gemini'), '10'], 'image');
