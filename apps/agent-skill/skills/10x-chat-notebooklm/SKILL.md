@@ -1,11 +1,11 @@
 ---
 name: 10x-chat-notebooklm
-description: Use notebooklm for source management, grounded chat in the user's Chrome. Load when the request names notebooklm or the router selects it.
+description: Use notebooklm (now Gemini Notebook) for source management, grounded chat in the user's Chrome. Load when the request names notebooklm, Gemini Notebook, or the router selects it.
 ---
 
 # notebooklm
 
-URL: https://notebooklm.google.com/
+URL: https://notebook.google.com/
 Capabilities: source management, grounded chat.
 Paths are relative to this skill's folder; build absolute paths from it.
 Set `PROVIDER` to this folder and `ROUTER` to its sibling `10x-chat` folder.
@@ -33,4 +33,4 @@ The model is managed by the site. No model helper files are needed.
 
 ## Known quirks
 
-Google login is required. The old implementation used RPC; these DOM selectors need a live check if the UI changes. Open or create a notebook before chat. For chrome-existing take_snapshot, click, and upload_file, pass pageId as `$(../10x-chat/bin/cdp-id.sh "$PAGE")`. To add sources: take_snapshot with pageId; find Add sources; click its uid with pageId; choose the file, URL, or pasted text option. For files, use upload_file with pageId, the input uid, and filePaths. Wait until source processing ends. Select the sources, then check the composer. Read `.to-user-container .message-text-content`. Keep source citations in the answer.
+NotebookLM is now Gemini Notebook. notebooklm.google.com redirects to notebook.google.com; signed out, it lands on the /trynow or /about marketing page, which state reports as loggedIn=false. The home page lists notebooks (`project-button`, links to `/notebook/<id>`) and has no composer; open a notebook or click New notebook first. Google login is required. The old implementation used RPC; these DOM selectors need a live check if the UI changes. Open or create a notebook before chat. For chrome-existing take_snapshot, click, and upload_file, pass pageId as `$(../10x-chat/bin/cdp-id.sh "$PAGE")`. To add sources: take_snapshot with pageId; find Add sources; click its uid with pageId; choose the file, URL, or pasted text option. For files, use upload_file with pageId, the input uid, and filePaths. Wait until source processing ends. Select the sources, then check the composer. Read `.to-user-container .message-text-content`. Keep source citations in the answer.

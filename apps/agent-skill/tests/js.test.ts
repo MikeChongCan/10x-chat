@@ -455,6 +455,21 @@ describe('provider regressions', () => {
     setup('dreamina');
     expect(run('dreamina', 'open-aspect')).toEqual({ ok: true });
   });
+  it('reports the Gemini Notebook trynow and about pages as signed out', () => {
+    for (const path of ['trynow', 'about']) {
+      setup('notebooklm');
+      win.happyDOM.setURL(`https://notebook.google.com/${path}`);
+      expect(run('notebooklm', 'state').loggedIn).toBe(false);
+    }
+    setup('notebooklm');
+    win.happyDOM.setURL('https://notebook.google.com/notebook/abc');
+    expect(run('notebooklm', 'state').loggedIn).toBe(true);
+  });
+  it('reports a Try Gemini Notebook landing button as signed out', () => {
+    setup('notebooklm');
+    win.document.body.insertAdjacentHTML('beforeend', '<a href="/trynow">Try Gemini Notebook</a>');
+    expect(run('notebooklm', 'state').loggedIn).toBe(false);
+  });
   it('requires positive Dreamina login evidence', () => {
     setup('dreamina');
     win.document.querySelector('#SiderMenuCredit')?.remove();
@@ -551,7 +566,7 @@ if (args.includes('chrome-existing.new_page')) {
     const isState = request.function.includes('blockedText');
     if (isState) fs.writeFileSync(countFile, String(++count));
     const mode = process.env.MOCK_TRANSPORT;
-    const value = isState ? { loggedIn: mode !== 'login', blocked: mode === 'blocked' ? 'quota' : null, generating: mode === 'timeout' || (mode === 'reset' && count === 3), blockedText: null } : {count: 1, text: mode === 'empty' || mode === 'image' ? '' : 'Final answer', images: mode === 'image' ? ['https://img.example/a.png'] : [], links: []};
+    const value = isState ? { loggedIn: mode !== 'login' && !(mode === 'login-blip' && count === 1), blocked: mode === 'blocked' || (mode === 'blocked-blip' && count === 1) ? 'quota' : null, generating: mode === 'timeout' || (mode === 'reset' && count === 3), blockedText: null } : {count: 1, text: mode === 'empty' || mode === 'image' ? '' : 'Final answer', images: mode === 'image' ? ['https://img.example/a.png'] : [], links: []};
     process.stdout.write(JSON.stringify(value));
   }
 }
@@ -608,6 +623,14 @@ if (args.includes('chrome-existing.new_page')) {
     const result = shell('wait', ['27', resolve('skills/10x-chat-gemini'), '1'], String(mode));
     expect(result.status, result.stderr).toBe(code);
     if (code !== 124) expect(JSON.parse(result.stdout)).toHaveProperty('loggedIn');
+  });
+  it.each([
+    'login-blip',
+    'blocked-blip',
+  ])('ignores a one-poll %s during navigation and finishes the answer', (mode) => {
+    const result = shell('wait', ['27', resolve('skills/10x-chat-gemini'), '10'], mode);
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout).text).toBe('Final answer');
   });
   it('finishes an image-only answer', () => {
     const result = shell('wait', ['27', resolve('skills/10x-chat-gemini'), '10'], 'image');

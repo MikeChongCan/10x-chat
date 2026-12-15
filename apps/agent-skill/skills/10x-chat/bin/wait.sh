@@ -12,6 +12,10 @@ limit=$(command -v gtimeout || command -v timeout)
 deadline=$((SECONDS + seconds))
 last=''
 stable=0
+# A block or logout must show on two polls in a row. One poll can land mid-navigation
+# (for example Grok moving from / to /c/<id> after send) and look signed out.
+blocked_seen=0
+logout_seen=0
 poll() {
   local remaining=$((deadline - SECONDS))
   ((remaining > 0)) || return 124
@@ -21,8 +25,26 @@ poll() {
 }
 while ((SECONDS < deadline)); do
   state=$(poll state) || exit $?
-  if jq -e '.blocked != null' >/dev/null <<<"$state"; then printf '%s\n' "$state"; exit 3; fi
-  if jq -e '.loggedIn == false' >/dev/null <<<"$state"; then printf '%s\n' "$state"; exit 4; fi
+  if jq -e '.blocked != null' >/dev/null <<<"$state"; then
+    blocked_seen=$((blocked_seen + 1))
+    ((blocked_seen >= 2)) && { printf '%s\n' "$state"; exit 3; }
+  else
+    blocked_seen=0
+  fi
+  if jq -e '.blocked == null and .loggedIn == false' >/dev/null <<<"$state"; then
+    logout_seen=$((logout_seen + 1))
+    ((logout_seen >= 2)) && { printf '%s\n' "$state"; exit 4; }
+  else
+    logout_seen=0
+  fi
+  if ((blocked_seen + logout_seen > 0)); then
+    stable=0
+    last=''
+    remaining=$((deadline - SECONDS))
+    ((remaining > 0)) || break
+    sleep $((remaining < 3 ? remaining : 3))
+    continue
+  fi
   answer=$(poll read) || exit $?
   # A result is its text plus media URLs, so image-only and video-only answers finish too.
   text=$(jq -r '[.text // "", (.images // [])[], (.videos // [])[]] | map(select(. != "")) | join("\n")' <<<"$answer")

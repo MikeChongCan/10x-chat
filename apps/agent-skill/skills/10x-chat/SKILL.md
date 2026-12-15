@@ -40,7 +40,7 @@ Browser steps are mechanical. In a subagent, use `haiku` for one provider run; u
 | Claude chat or analysis | [10x-chat-claude](../10x-chat-claude/SKILL.md) |
 | Grok chat or images | [10x-chat-grok](../10x-chat-grok/SKILL.md) |
 | Perplexity search or research | [10x-chat-perplexity](../10x-chat-perplexity/SKILL.md) |
-| NotebookLM sources or grounded chat | [10x-chat-notebooklm](../10x-chat-notebooklm/SKILL.md) |
+| NotebookLM (Gemini Notebook) sources or grounded chat | [10x-chat-notebooklm](../10x-chat-notebooklm/SKILL.md) |
 | Flow images or video | [10x-chat-flow](../10x-chat-flow/SKILL.md) |
 | Dreamina video | [10x-chat-dreamina](../10x-chat-dreamina/SKILL.md) |
 | `state.loggedIn=false` | [10x-chat-login](../10x-chat-login/SKILL.md) |
@@ -81,6 +81,7 @@ chrome-existing tool, pass `pageId` as `$("$ROUTER/bin/cdp-id.sh" "$PAGE")`.
 It prints JSON. It does not use `sourcePath`.
 `wait.sh` polls every 3 seconds. It requires nonempty text, no generation,
 and two unchanged polls. Exit 3 means blocked; 4 means login; 124 means timeout.
+A block or logout must show on two polls in a row, so a page mid-navigation does not end the wait.
 Each call has a time limit. Tool errors remain errors.
 
 Use [chat](references/chat.md) for `PROVIDER, PROMPT, FILES?, MODEL?`.

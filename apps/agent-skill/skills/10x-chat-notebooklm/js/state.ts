@@ -12,11 +12,15 @@
   ].filter(visible);
   const ed = candidates[0];
   const signedOut =
-    /accounts\.google\.com|\/(?:login|auth\/login|sign-in)(?:[/?#]|$)/i.test(location.href) ||
+    /accounts\.google\.com|\/(?:login|auth\/login|sign-in|trynow|about)(?:[/?#]|$)/i.test(
+      location.href,
+    ) ||
     [...document.querySelectorAll('button, a, [role="button"], [class*="login-button"]')].some(
       (el) =>
         visible(el) &&
-        /^(sign in|log in|sign up|continue with google)$/i.test((el.textContent ?? '').trim()),
+        /^(sign in|log in|sign up|continue with google|try gemini notebook)$/i.test(
+          (el.textContent ?? '').trim(),
+        ),
     );
   const loggedIn =
     !signedOut &&
