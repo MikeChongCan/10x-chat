@@ -81,7 +81,8 @@ chrome-existing tool, pass `pageId` as `$("$ROUTER/bin/cdp-id.sh" "$PAGE")`.
 It prints JSON. It does not use `sourcePath`.
 `wait.sh` polls every 3 seconds. It requires nonempty text, no generation,
 and two unchanged polls. Exit 3 means blocked; 4 means login; 124 means timeout.
-A block or logout must show on two polls in a row, so a page mid-navigation does not end the wait.
+A block or logout must show on two polls (0.5 s apart) before exit 3 or 4, so a page
+mid-navigation does not end the wait; one still pending at the deadline exits 3 or 4.
 Each call has a time limit. Tool errors remain errors.
 
 Use [chat](references/chat.md) for `PROVIDER, PROMPT, FILES?, MODEL?`.

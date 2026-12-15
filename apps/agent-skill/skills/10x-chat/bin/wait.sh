@@ -12,10 +12,15 @@ limit=$(command -v gtimeout || command -v timeout)
 deadline=$((SECONDS + seconds))
 last=''
 stable=0
-# A block or logout must show on two polls in a row. One poll can land mid-navigation
-# (for example Grok moving from / to /c/<id> after send) and look signed out.
-blocked_seen=0
-logout_seen=0
+# A block (exit 3) or logout (exit 4) ends the wait once it shows on two polls with
+# fewer than two clean polls between them. One poll can land mid-navigation (Grok moves
+# from / to /c/<id> after send) and look signed out; a flapping page still ends the wait.
+# The confirming poll comes 0.5 s later, and a state still pending at the deadline exits
+# 3 or 4 instead of 124, so a real block is reported even with a short timeout.
+bad_code=0
+bad_state=''
+bad_hits=0
+clean=0
 poll() {
   local remaining=$((deadline - SECONDS))
   ((remaining > 0)) || return 124
@@ -23,29 +28,31 @@ poll() {
   [[ -f $file ]] || file="$provider/js/$1.js"
   "$limit" "$remaining" "$base/js.sh" "$page" "$file"
 }
+finish() {
+  if ((bad_code)); then printf '%s\n' "$bad_state"; exit "$bad_code"; fi
+  exit 124
+}
 while ((SECONDS < deadline)); do
-  state=$(poll state) || exit $?
+  state=$(poll state) || { rc=$?; ((rc == 124)) && finish; exit "$rc"; }
+  code=0
   if jq -e '.blocked != null' >/dev/null <<<"$state"; then
-    blocked_seen=$((blocked_seen + 1))
-    ((blocked_seen >= 2)) && { printf '%s\n' "$state"; exit 3; }
-  else
-    blocked_seen=0
+    code=3
+  elif jq -e '.loggedIn == false' >/dev/null <<<"$state"; then
+    code=4
   fi
-  if jq -e '.blocked == null and .loggedIn == false' >/dev/null <<<"$state"; then
-    logout_seen=$((logout_seen + 1))
-    ((logout_seen >= 2)) && { printf '%s\n' "$state"; exit 4; }
-  else
-    logout_seen=0
-  fi
-  if ((blocked_seen + logout_seen > 0)); then
+  if ((code)); then
+    if ((code == bad_code)); then bad_hits=$((bad_hits + 1)); else bad_code=$code bad_hits=1; fi
+    bad_state=$state
+    clean=0
     stable=0
     last=''
-    remaining=$((deadline - SECONDS))
-    ((remaining > 0)) || break
-    sleep $((remaining < 3 ? remaining : 3))
+    if ((bad_hits >= 2)); then printf '%s\n' "$state"; exit "$code"; fi
+    sleep 0.5
     continue
   fi
-  answer=$(poll read) || exit $?
+  clean=$((clean + 1))
+  if ((clean >= 2)); then bad_code=0 bad_hits=0 bad_state=''; fi
+  answer=$(poll read) || { rc=$?; ((rc == 124)) && finish; exit "$rc"; }
   # A result is its text plus media URLs, so image-only and video-only answers finish too.
   text=$(jq -r '[.text // "", (.images // [])[], (.videos // [])[]] | map(select(. != "")) | join("\n")' <<<"$answer")
   if jq -e --argjson min "${MIN_COUNT:-0}" '(.count // 0) < $min' >/dev/null <<<"$answer"; then
@@ -62,4 +69,4 @@ while ((SECONDS < deadline)); do
   ((remaining > 0)) || break
   if ((remaining < 3)); then sleep "$remaining"; else sleep 3; fi
 done
-exit 124
+finish

@@ -566,13 +566,18 @@ if (args.includes('chrome-existing.new_page')) {
     const isState = request.function.includes('blockedText');
     if (isState) fs.writeFileSync(countFile, String(++count));
     const mode = process.env.MOCK_TRANSPORT;
-    const value = isState ? { loggedIn: mode !== 'login' && !(mode === 'login-blip' && count === 1), blocked: mode === 'blocked' || (mode === 'blocked-blip' && count === 1) ? 'quota' : null, generating: mode === 'timeout' || (mode === 'reset' && count === 3), blockedText: null } : {count: 1, text: mode === 'empty' || mode === 'image' ? '' : 'Final answer', images: mode === 'image' ? ['https://img.example/a.png'] : [], links: []};
+    const value = isState ? { loggedIn: mode !== 'login' && !(mode === 'login-blip' && count === 1) && !(mode === 'login-flap' && count % 2 === 1) && !(mode === 'login-two' && count <= 2), blocked: mode === 'blocked' || (mode === 'blocked-blip' && count === 1) ? 'quota' : null, generating: mode === 'timeout' || (mode === 'reset' && count === 3), blockedText: null } : {count: 1, text: mode === 'empty' || mode === 'image' ? '' : 'Final answer', images: mode === 'image' ? ['https://img.example/a.png'] : [], links: []};
     process.stdout.write(JSON.stringify(value));
   }
 }
 `;
     writeFileSync(join(temp, 'bunx'), mock, { mode: 0o755 });
-    writeFileSync(join(temp, 'sleep'), '#!/usr/bin/env bash\nexit 0\n', { mode: 0o755 });
+    // REAL_SLEEP=1 keeps real timing for deadline tests; other tests skip the waits.
+    writeFileSync(
+      join(temp, 'sleep'),
+      '#!/usr/bin/env bash\n[[ -n "$REAL_SLEEP" ]] && exec /bin/sleep "$@"\nexit 0\n',
+      { mode: 0o755 },
+    );
     env = {
       ...process.env,
       PATH: `${temp}:${process.env.PATH}`,
@@ -631,6 +636,20 @@ if (args.includes('chrome-existing.new_page')) {
     const result = shell('wait', ['27', resolve('skills/10x-chat-gemini'), '10'], mode);
     expect(result.status, result.stderr).toBe(0);
     expect(JSON.parse(result.stdout).text).toBe('Final answer');
+  });
+  it.each(['login-two', 'login-flap'])('still exits 4 for a %s logout', (mode) => {
+    const result = shell('wait', ['27', resolve('skills/10x-chat-gemini'), '10'], mode);
+    expect(result.status, result.stderr).toBe(4);
+    expect(JSON.parse(result.stdout).loggedIn).toBe(false);
+  });
+  it.each([
+    ['login', 4],
+    ['blocked', 3],
+  ])('confirms a persistent %s within a 1 s deadline using real sleep', (mode, code) => {
+    const result = shell('wait', ['27', resolve('skills/10x-chat-gemini'), '1'], String(mode), {
+      REAL_SLEEP: '1',
+    });
+    expect(result.status, result.stderr).toBe(code);
   });
   it('finishes an image-only answer', () => {
     const result = shell('wait', ['27', resolve('skills/10x-chat-gemini'), '10'], 'image');

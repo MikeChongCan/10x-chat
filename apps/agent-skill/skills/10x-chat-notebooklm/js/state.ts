@@ -12,9 +12,8 @@
   ].filter(visible);
   const ed = candidates[0];
   const signedOut =
-    /accounts\.google\.com|\/(?:login|auth\/login|sign-in|trynow|about)(?:[/?#]|$)/i.test(
-      location.href,
-    ) ||
+    /accounts\.google\.com|\/(?:login|auth\/login|sign-in)(?:[/?#]|$)/i.test(location.href) ||
+    /^\/(?:trynow|about)\/?$/i.test(location.pathname) ||
     [...document.querySelectorAll('button, a, [role="button"], [class*="login-button"]')].some(
       (el) =>
         visible(el) &&
