@@ -8,7 +8,9 @@
     return true;
   };
   const candidates = [
-    ...document.querySelectorAll('rich-textarea .ql-editor, .ql-editor[contenteditable="true"]'),
+    ...document.querySelectorAll(
+      '[data-test-id="prompt-input"], div[contenteditable="true"][role="textbox"][aria-label="Ask Gemini"], [data-lexical-editor="true"][contenteditable="true"], rich-textarea .ql-editor, .ql-editor[contenteditable="true"]',
+    ),
   ].filter(visible);
   const ed = candidates[0];
   const signedOut =
@@ -62,7 +64,7 @@
   ].find((el) => visible(el));
   const generating = [
     ...document.querySelectorAll(
-      'button[aria-label*="Stop" i], button[aria-label*="Cancel" i], [data-is-streaming="true"], [aria-busy="true"], .image-generation-loading, .loading-indicator, .research-progress, model-response [class*="progress"]',
+      'button[aria-label*="Stop" i], button[data-test-id="stop-button"], button[aria-label*="Cancel" i], [data-turn-status="streaming"], [data-is-streaming="true"], [aria-busy="true"], .image-generation-loading, .loading-indicator, .research-progress, model-response [class*="progress"]',
     ),
   ].some(visible);
   return {
@@ -71,7 +73,11 @@
     loggedIn,
     composer: !!ed,
     generating,
-    model: picker ? (picker.textContent ?? '').trim() || picker.getAttribute('aria-label') : null,
+    // The picker text ends with the "keyboard_arrow_down" icon ligature.
+    model: picker
+      ? (picker.textContent ?? '').replace(/keyboard_arrow_\w+\s*$/, '').trim() ||
+        picker.getAttribute('aria-label')
+      : null,
     blocked,
     blockedText,
   };

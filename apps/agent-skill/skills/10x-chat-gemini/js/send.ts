@@ -11,11 +11,15 @@
     return true;
   };
   const candidates = [
-    ...document.querySelectorAll('rich-textarea .ql-editor, .ql-editor[contenteditable="true"]'),
+    ...document.querySelectorAll(
+      '[data-test-id="prompt-input"], div[contenteditable="true"][role="textbox"][aria-label="Ask Gemini"], [data-lexical-editor="true"][contenteditable="true"], rich-textarea .ql-editor, .ql-editor[contenteditable="true"]',
+    ),
   ].filter(visible);
   const ed = candidates[0];
   const button = [
-    ...document.querySelectorAll('button[aria-label*="Send" i], button.send-button'),
+    ...document.querySelectorAll(
+      'button[data-test-id="send-button"], button[aria-label*="Send" i], button.send-button',
+    ),
   ].find(
     (el) =>
       visible(el) &&
@@ -25,7 +29,7 @@
   );
   if (!button) return { ok: false };
   tenx.__tenxRequest = {
-    prompt: (ed as HTMLTextAreaElement)?.value ?? ed?.textContent ?? '',
+    prompt: (ed as HTMLTextAreaElement)?.value ?? ed?.innerText ?? ed?.textContent ?? '',
     videos: [...document.querySelectorAll('video')].map(
       (v) => v.currentSrc || v.src || v.querySelector('source')?.src,
     ),

@@ -107,11 +107,14 @@ for (const provider of providers) {
         blockedText: null,
       });
     });
-    it('inserts the whole multiline prompt without sending', () => {
+    it('inserts the whole multiline prompt without sending', async () => {
       const clicked = vi.fn();
       win.document.addEventListener('click', clicked);
       const prompt = 'Line one\nLine two "quoted"\nLine three 😀';
-      expect(run(provider, 'insert', { text: prompt })).toEqual({ ok: true, len: prompt.length });
+      expect(await run(provider, 'insert', { text: prompt })).toEqual({
+        ok: true,
+        len: prompt.length,
+      });
       expect((win.document as unknown as Document).execCommand).toHaveBeenNthCalledWith(
         1,
         'selectAll',
@@ -170,12 +173,12 @@ for (const provider of providers) {
       );
       expect(run(provider, 'state')).toMatchObject({ generating: false, loggedIn: true });
     });
-    it('detects signed-out and missing controls', () => {
+    it('detects signed-out and missing controls', async () => {
       win.document.body.insertAdjacentHTML('beforeend', '<button>Sign in</button>');
       expect(run(provider, 'state').loggedIn).toBe(false);
       win.document.body.innerHTML = '';
       expect(run(provider, 'state')).toMatchObject({ composer: false, loggedIn: false });
-      expect(run(provider, 'insert', { text: 'test' })).toEqual({ ok: false, len: 0 });
+      expect(await run(provider, 'insert', { text: 'test' })).toEqual({ ok: false, len: 0 });
       expect(run(provider, 'send')).toMatchObject({ ok: false });
       expect(run(provider, 'read')).toMatchObject({ text: '', images: [], links: [] });
     });
@@ -215,6 +218,56 @@ for (const provider of providers) {
 }
 
 describe('provider regressions', () => {
+  it('waits for the Gemini Lexical editor to apply an insert', async () => {
+    setup('gemini');
+    const exec = (win.document as unknown as Document).execCommand as unknown as ReturnType<
+      typeof vi.fn
+    >;
+    const apply = exec.getMockImplementation() as (...args: unknown[]) => boolean;
+    // Lexical updates the DOM after execCommand returns.
+    exec.mockImplementation((command: string, ui: boolean, value: string) => {
+      if (command === 'insertText') setTimeout(() => apply(command, ui, value), 120);
+      return true;
+    });
+    expect(await run('gemini', 'insert', { text: 'Late text' })).toEqual({ ok: true, len: 9 });
+    expect(win.document.querySelector('[data-test-id="prompt-input"]')?.textContent).toBe(
+      'Late text',
+    );
+  });
+  it('fails a Gemini insert that never reaches the editor', async () => {
+    setup('gemini');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+    (
+      (win.document as unknown as Document).execCommand as unknown as ReturnType<typeof vi.fn>
+    ).mockImplementation(() => true);
+    const result = run('gemini', 'insert', { text: 'Lost text' });
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(await result).toMatchObject({ ok: false });
+    vi.useRealTimers();
+  });
+  it('reads only the Gemini answer body while the thought card streams', () => {
+    setup('gemini');
+    win.document.body.insertAdjacentHTML(
+      'beforeend',
+      '<section data-test-id="model-response" data-turn-status="streaming"><div data-testid="chat-thought-card"><span>Thinking about it</span></div></section>',
+    );
+    expect(run('gemini', 'read')).toMatchObject({ count: 3, text: '' });
+    expect(run('gemini', 'state').generating).toBe(true);
+  });
+  it('still reads the legacy Gemini message-content answer', () => {
+    setup('gemini');
+    win.document.body.innerHTML = '<message-content>Legacy answer</message-content>';
+    expect(run('gemini', 'read')).toMatchObject({ count: 1, text: 'Legacy answer' });
+  });
+  it('reports the Gemini model without the picker icon ligature', () => {
+    setup('gemini');
+    win.document.body.insertAdjacentHTML(
+      'beforeend',
+      '<button data-test-id="bard-mode-menu-button">Neon High<mat-icon>keyboard_arrow_down</mat-icon></button>',
+    );
+    win.document.querySelector('[aria-label^="Open mode picker"]')?.remove();
+    expect(run('gemini', 'state').model).toBe('Neon High');
+  });
   it('ignores an empty screen-reader alert', () => {
     for (const provider of providers) {
       setup(provider);
