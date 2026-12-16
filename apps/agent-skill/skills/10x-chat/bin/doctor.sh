@@ -46,5 +46,6 @@ if ping=$("$base/bridge.sh" ping 2>/dev/null); then
   fi
 else
   echo "skip  10xWise bridge (optional, not running)"
+  echo "      fix: if installed (bridge/install.sh), open 10xWise options and click Enable in Agent bridge; that restarts the native host after a Chrome restart or repeated failures. Also turn on \"Allow User Scripts\" for 10xWise in chrome://extensions"
 fi
 exit $fail
