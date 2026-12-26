@@ -27,13 +27,14 @@
     ed?.parentElement;
   // Exact selectors win in this order; a loose "Send" label only counts inside the composer,
   // so "Send feedback" elsewhere on the page is never clicked.
+  const sendSelectors = [
+    '#composer-submit-button',
+    'button[data-testid="send-button"]',
+    'button[aria-label="Send prompt"]',
+    'button[aria-label="Send"]',
+  ];
   const findButton = (ed: HTMLElement | undefined) => {
-    for (const selector of [
-      '#composer-submit-button',
-      'button[data-testid="send-button"]',
-      'button[aria-label="Send prompt"]',
-      'button[aria-label="Send"]',
-    ]) {
+    for (const selector of sendSelectors) {
       const hit = [...document.querySelectorAll(selector)].find(enabled);
       if (hit) return hit;
     }
@@ -66,6 +67,21 @@
     button = findButton(ed);
   }
   if (!button) {
+    if (
+      ed?.querySelector('[app-mention-name="deep-research"]') &&
+      [...document.querySelectorAll(sendSelectors.join(','))].some(
+        (el) => visible(el) && el.getAttribute('aria-disabled') === 'true',
+      )
+    ) {
+      const draft = ed.cloneNode(true) as HTMLElement;
+      for (const chip of draft.querySelectorAll('[app-mention-name]')) chip.remove();
+      if (draft.textContent?.trim())
+        return {
+          ok: false,
+          reason: 'deep-research-send-disabled',
+          hint: 'Select an available Chat model for Deep research and check that Send is enabled.',
+        };
+    }
     const editorText = ed ? ((ed as HTMLTextAreaElement).value ?? ed.textContent ?? '') : '';
     const buttons = [...(composerOf(ed)?.querySelectorAll('button') ?? [])]
       .filter(visible)

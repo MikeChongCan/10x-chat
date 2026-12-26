@@ -14,10 +14,22 @@
     ),
   ].filter(visible);
   const nodes = all.filter((el) => !all.some((other) => other !== el && other.contains(el)));
+  // The research panel can be outside the turn. Its host message is only a status.
+  const answers = nodes.filter(
+    (el) =>
+      !el.querySelector('iframe[title="Deep research" i]') &&
+      !/^(?:ChatGPT said:\s*)?Deep Research has started working on your request\. The completed report will appear in the research panel\.$/i.test(
+        (el.querySelector('[data-response-body]')?.textContent ?? el.textContent ?? '')
+          .replace(/\s+/g, ' ')
+          .trim(),
+      ),
+  );
+  // Never substitute a prior answer when the newest turn is a research panel.
   const last = nodes.at(-1);
+  if (last !== answers.at(-1)) return { count: answers.length, text: '', images: [], links: [] };
   const text = (last?.innerText ?? last?.textContent ?? '').trim();
   return {
-    count: nodes.length,
+    count: answers.length,
     text,
     images: [...(last?.querySelectorAll('img') ?? [])]
       .filter(

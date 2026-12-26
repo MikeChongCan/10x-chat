@@ -292,6 +292,74 @@ describe('provider regressions', () => {
     win.document.body.insertAdjacentHTML('beforeend', '<button aria-label="Send">Send</button>');
     expect(run('chatgpt', 'send')).toEqual({ ok: true });
   });
+  it('replaces a ChatGPT draft without selecting or counting the app chips', async () => {
+    setup('chatgpt', 'research-draft');
+    const editor = win.document.querySelector('.ProseMirror');
+    if (!editor) throw new Error('Missing editor');
+    const exec = (win.document as unknown as Document).execCommand as unknown as ReturnType<
+      typeof vi.fn
+    >;
+    // Replace only the selection and render newlines as ProseMirror paragraphs.
+    exec.mockImplementation((command: string, _ui: boolean, value: string) => {
+      const range = win.getSelection().getRangeAt(0);
+      if (command === 'selectAll') range.selectNodeContents(editor);
+      if (command === 'insertText') {
+        range.deleteContents();
+        const [first, ...rest] = value.split('\n');
+        editor.lastElementChild?.append(first);
+        for (const line of rest) {
+          const p = win.document.createElement('p');
+          p.textContent = line;
+          editor.append(p);
+        }
+      }
+      return true;
+    });
+    const text = 'Line one\n\nLine three 😀';
+    const result = await run('chatgpt', 'insert', { text });
+    expect(
+      [...editor.querySelectorAll('[app-mention-name]')].map((chip) => chip.textContent),
+    ).toEqual(['Deep research', 'Files']);
+    expect([...editor.children].map((p) => p.textContent)).toEqual([
+      'Deep research',
+      'FilesLine one',
+      '',
+      'Line three 😀',
+    ]);
+    expect(result).toEqual({ ok: true, len: text.length });
+  });
+  it('suggests a Chat model for a disabled Deep research Send only with a prompt', () => {
+    setup('chatgpt', 'research-disabled');
+    const clicked = vi.fn();
+    win.document.addEventListener('click', clicked);
+    expect(run('chatgpt', 'send')).toMatchObject({
+      ok: false,
+      reason: 'deep-research-send-disabled',
+      hint: expect.stringContaining('Chat model'),
+    });
+    const draft = win.document.querySelector('p')?.lastChild;
+    if (draft) draft.textContent = ' ';
+    expect(run('chatgpt', 'send')).toMatchObject({ ok: false, reason: 'no-send-button' });
+    expect(clicked).not.toHaveBeenCalled();
+  });
+  it('skips the Deep research placeholder with or without a separate heading', () => {
+    setup('chatgpt', 'research-panel');
+    const pending = { count: 1, text: '', images: [], links: [] };
+    expect(run('chatgpt', 'read')).toEqual(pending);
+    const turn = win.document.querySelectorAll('[data-chatgpt-assistant-response]')[1];
+    const status = turn.querySelector('[data-response-body]')?.textContent;
+    turn.textContent = `ChatGPT said: ${status}`;
+    expect(run('chatgpt', 'read')).toEqual(pending);
+    const panel = win.document.querySelector('iframe');
+    if (!panel) throw new Error('Missing research panel');
+    turn.replaceChildren('Researching…', panel);
+    expect(run('chatgpt', 'read')).toEqual(pending);
+    win.document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div data-chatgpt-assistant-response>Next answer</div>',
+    );
+    expect(run('chatgpt', 'read')).toMatchObject({ count: 2, text: 'Next answer' });
+  });
   it('closes an open ChatGPT menu before sending', () => {
     setup('chatgpt', 'send-menu');
     const menu = win.document.querySelector('[role="menu"]');
@@ -457,6 +525,45 @@ describe('provider regressions', () => {
       '<button aria-label="Apple Foundation Models vs Android ML Kit GenAI: a native SDK matrix"></button><button aria-label="Model">Model</button>',
     );
     expect(run('perplexity', 'state').model).toBe('Model');
+  });
+  it.each([
+    [0, 'a\nb'],
+    [1, 'a\nb\n'],
+    [2, 'a\n\nb\n\n'],
+  ])('replaces a Perplexity draft with %i trailing newlines', async (trailing, prompt) => {
+    setup('perplexity', 'lexical');
+    const editor = win.document.querySelector('[data-lexical-editor]');
+    const rendered = win.document.getElementById(`trailing-${trailing}`);
+    if (!editor || !(rendered instanceof win.HTMLTemplateElement))
+      throw new Error('Missing Lexical fixture');
+    editor.addEventListener('paste', (event) => {
+      if (!event.bubbles || !event.cancelable) return;
+      event.preventDefault();
+      const text = (event as InstanceType<typeof win.ClipboardEvent>).clipboardData?.getData(
+        'text/plain',
+      );
+      if (text === prompt) setTimeout(() => editor.replaceChildren(rendered.content), 120);
+    });
+    expect(await run('perplexity', 'insert', { text: prompt })).toEqual({
+      ok: true,
+      len: prompt.length,
+    });
+    expect(editor.querySelector('p')?.textContent).toBe('ab');
+    expect((win.document as unknown as Document).execCommand).toHaveBeenCalledWith(
+      'selectAll',
+      false,
+    );
+  });
+  it('reports the actual Perplexity draft length when Lexical ignores paste', async () => {
+    setup('perplexity', 'lexical');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+    try {
+      const result = run('perplexity', 'insert', { text: 'Other' });
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(await result).toEqual({ ok: false, len: 5 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('counts answers so a follow-up can skip the old one', () => {
     for (const provider of providers) {
